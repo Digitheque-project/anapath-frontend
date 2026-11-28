@@ -15,11 +15,14 @@ const FALLBACK_LOGO = '/assets/logo-chu.png';
  * Logo du CHU de l'utilisateur connecté (dynamique, selon le CHU du token),
  * chargé via le proxy authentifié. Repli sur l'asset statique si indisponible.
  */
+// Nom du CHU (session), pour l'en-tête officiel commun à tous les documents.
+let nomChuSession = '';
 async function loadChuLogo(): Promise<string> {
   try {
     const res = await fetch('/api/session', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
+      nomChuSession = String(data?.chu?.name ?? data?.chu?.nom ?? '');
       const logo: string | undefined = data?.chu?.logo;
       if (logo) {
         const b64 = await loadImageAsBase64(
@@ -210,11 +213,17 @@ body{
 <div class="page">
   <div class="header">
     <img src="${logoBase64}" class="logo-img" alt=""/>
+    <div class="header-center" style="text-transform:uppercase;font-size:11px;line-height:1.35">
+      <div style="font-weight:bold">Ministère de la Santé Publique</div>
+      <div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>
+      ${nomChuSession ? `<div style="font-weight:bold">${escapeHtml(nomChuSession)}</div><div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>` : ''}
+      <div>Service d'anatomie pathologique</div>
+    </div>
     <div class="header-center">
       <div class="republic">REPOBLIKAN'I MADAGASIKARA</div>
-      <div class="devise">Fitiavana – Tanindrazana - Fandrosoana</div>
+      <div class="devise">Fitiavana – Tanindrazana – Fandrosoana</div>
+      <div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>
     </div>
-    <img src="${logoBase64}" class="logo-img" alt=""/>
   </div>
 
   <div class="titre-principal">
