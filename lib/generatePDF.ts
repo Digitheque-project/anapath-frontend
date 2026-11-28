@@ -85,6 +85,28 @@ export async function generatePDF(
       </div>
     </div>`
       : '';
+  // Compte rendu de l'examen technique et examen au spéculum (28/11/2026) :
+  // ils figuraient en base mais jamais sur le document imprimé.
+  const tech = examen?.examenTechnique;
+  const techniqueHTML = tech?.compteRendu
+    ? `
+    <div style="border:1px solid #999;background:#f6f8fb;padding:8px 10px;margin-bottom:10px;">
+      <div class="box-title">EXAMEN TECHNIQUE — COMPTE RENDU${tech.validatedByName ? ` (${escapeHtml(String(tech.validatedByName))})` : ''} :</div>
+      <div style="font-size:10.5px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(String(tech.compteRendu))}</div>
+    </div>`
+    : '';
+  const spe = examen?.examenSpeculum;
+  const speculumHTML = spe
+    ? `
+    <div style="border:1px solid #999;background:#f6f8fb;padding:8px 10px;margin-bottom:10px;">
+      <div class="box-title">EXAMEN AU SPÉCULUM :</div>
+      <div style="font-size:10.5px;line-height:1.5;">
+        ${spe.prelevementDetails ? `Prélèvement : <b>${escapeHtml(String(spe.prelevementDetails))}</b><br/>` : ''}
+        ${spe.fixation ? `Fixation : <b>${escapeHtml(String(spe.fixation))}</b><br/>` : ''}
+        ${spe.observations ? `Observations cliniques : <b>${escapeHtml(String(spe.observations))}</b>` : ''}
+      </div>
+    </div>`
+    : '';
   const signature = examen?.validatedBySignature ?? '';
   const numOrdre = examen?.validatedByUserId ?? '';
   const anapathId = examen?.anapathId ?? examen?.id ?? '—';
@@ -224,6 +246,8 @@ body{
       ${personnelHTML}
     </div>
     <div class="col-right">
+      ${speculumHTML}
+      ${techniqueHTML}
       ${diagnosticHTML}
       <div class="box-resultat-conclusion">
         <div class="box-resultat-section">

@@ -14,6 +14,7 @@ import { filterAndSortAnapathRequests, matchesAnapathSearch } from '@/lib/search
 import { formatDateTime, formatRelativeTime, formatDateLong } from '@/lib/dateFormat';
 import { typeExamenLabel, prescripteurLabel, TYPE_EXAMEN_LABELS } from '@/lib/statusLabels';
 import FloatingModal from '@/components/FloatingModal';
+import EtapesExamen from '@/components/EtapesExamen';
 import { useMiseAJour } from '@/lib/tempsReel';
 
 interface AnapathRequest {
@@ -108,7 +109,8 @@ export default function ArchivesPage() {
     try {
       if (silencieux !== true) setLoading(true);
       const response = await axios.get(`${API_BASE}/anapath`);
-      const validatedRequests = response.data.filter((req: AnapathRequest) => req.statut === 'VALIDE');
+      // Examens terminés : validés, et annulés (avec leur motif) — 28/11/2026.
+      const validatedRequests = response.data.filter((req: AnapathRequest) => req.statut === 'VALIDE' || req.statut === 'ANNULEE');
       setRequests(validatedRequests);
       setFilteredRequests(validatedRequests);
     } catch (error) {
@@ -281,32 +283,9 @@ export default function ArchivesPage() {
             historiqueButton={<PatientHistoriqueButton entries={patientHistorique} />}
           />
 
-              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 mt-5">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="material-symbols-outlined text-emerald-700">verified</span>
-                  <h4 className="font-bold text-emerald-800">Résultat d'examen</h4>
-                </div>
-                <div className="mb-3">
-                  <p className="text-xs text-slate-500">Conclusion</p>
-                  <p className="font-medium text-on-surface">{selectedRequest.resultat?.conclusion || '—'}</p>
-                </div>
-                <div className="mb-3">
-                  <p className="text-xs text-slate-500">Détails de résultat</p>
-                  <p className="font-medium text-on-surface whitespace-pre-wrap">{selectedRequest.resultat?.details || '—'}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-xs text-slate-500">Validé par</p>
-                    <p className="font-medium text-on-surface">{selectedRequest.validatedByName || '—'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Date de validation</p>
-                    <p className="font-medium text-on-surface">
-                      {selectedRequest.validatedAt ? formatDateLong(selectedRequest.validatedAt) : '—'}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              {/* Tout le déroulé : prescription, prélèvement, spéculum, examen technique
+                  (compte rendu), diagnostic, résultat, validation, annulation. */}
+              <EtapesExamen request={selectedRequest} />
 
               <div className="flex justify-center mt-6">
                 <button

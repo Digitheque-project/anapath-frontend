@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import PatientIdentitySection, { PatientInfo } from '@/components/PatientIdentitySection';
 import PatientAvatar from '@/components/PatientAvatar';
+import EtapesExamen from '@/components/EtapesExamen';
 import axios from 'axios';
 import { formatDateLong, formatDateTime } from '@/lib/dateFormat';
 import { getPatientForExamen, API_BASE } from '@/lib/api';
@@ -235,6 +236,14 @@ export default function ArchiveDetailPage() {
             </div>
           </div>
 
+          {/* Étapes absentes de cette page jusqu'ici : examen au spéculum,
+              compte rendu de l'examen technique, annulation (28/11/2026). */}
+          {request && (
+            <EtapesExamen
+              request={request as unknown as Record<string, unknown>}
+              masquer={['prescription', 'prelevement', 'diagnostic', 'resultat', 'validation']}
+            />
+          )}
           {request?.diagnosticCytoponction && (
             <div className="bg-cyan-50 p-6 rounded-xl border border-cyan-200 mb-6">
               <h4 className="font-bold text-cyan-800 mb-3 flex items-center gap-1.5">
