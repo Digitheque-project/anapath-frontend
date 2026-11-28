@@ -11,6 +11,9 @@ COPY . .
 #   docker build --build-arg NEXT_PUBLIC_LOGIN_URL=... .
 # NEXT_PUBLIC_GATEWAY_URL : passerelle du CHU (le backend Anapath est joint par
 # elle, routes /anapath/api) ; NEXT_PUBLIC_LOGIN_URL : portail de connexion.
+# Dictée vocale hors ligne (serveur du CHU) ; vide = reconnaissance du navigateur.
+ARG NEXT_PUBLIC_DICTEE_URL
+ENV NEXT_PUBLIC_DICTEE_URL=$NEXT_PUBLIC_DICTEE_URL
 ARG NEXT_PUBLIC_GATEWAY_URL
 ARG NEXT_PUBLIC_LOGIN_URL
 ARG NEXT_PUBLIC_WS_URL
