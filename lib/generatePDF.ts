@@ -213,17 +213,15 @@ body{
 <div class="page">
   <div class="header">
     <img src="${logoBase64}" class="logo-img" alt=""/>
-    <div class="header-center" style="text-transform:uppercase;font-size:11px;line-height:1.35">
-      <div style="font-weight:bold">Ministère de la Santé Publique</div>
-      <div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>
-      ${nomChuSession ? `<div style="font-weight:bold">${escapeHtml(nomChuSession)}</div><div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>` : ''}
-      <div>Service d'anatomie pathologique</div>
-    </div>
     <div class="header-center">
-      <div class="republic">REPOBLIKAN'I MADAGASIKARA</div>
-      <div class="devise">Fitiavana – Tanindrazana – Fandrosoana</div>
+      <div class="republic" style="font-weight:bold">REPOBLIKAN'I MADAGASIKARA</div>
+      <div class="devise" style="font-style:italic">Fitiavana – Tanindrazana – Fandrosoana</div>
       <div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>
+      <div style="font-weight:bold;text-transform:uppercase;font-size:11px">Ministère de la Santé Publique</div>
+      ${nomChuSession ? `<div style="width:60px;border-top:1px solid #000;margin:3px auto"></div><div style="font-weight:bold;text-transform:uppercase;font-size:11px">${escapeHtml(nomChuSession)}</div>` : ''}
+      <div style="text-transform:uppercase;font-size:11px">Service d'anatomie pathologique</div>
     </div>
+    <div style="width:62px"></div>
   </div>
 
   <div class="titre-principal">
