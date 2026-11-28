@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { ehr } from '@/dossier/lib/clinical/ehr-theme';
 
-type TypeExamen = 'laboratoire' | 'imagerie' | 'endoscopie' | 'anatomopathologie' | 'autre';
+type TypeExamen = 'laboratoire' | 'imagerie' | 'endoscopie' | 'anatomopathologie' | 'cardiologie' | 'neurologie' | 'kinesitherapie' | 'polysomnographie' | 'dialyse' | 'autre';
 type Statut = 'demande' | 'en_cours' | 'disponible' | 'lu';
 
 interface ResultatParaclinique {
@@ -39,6 +39,11 @@ const typeIcons = {
   imagerie: <Image size={20} />,
   endoscopie: <Activity size={20} />,
   anatomopathologie: <FileText size={20} />,
+  cardiologie: <Activity size={20} />,
+  neurologie: <Activity size={20} />,
+  kinesitherapie: <Stethoscope size={20} />,
+  polysomnographie: <Activity size={20} />,
+  dialyse: <Stethoscope size={20} />,
   autre: <Stethoscope size={20} />,
 };
 
@@ -47,8 +52,38 @@ const typeLabels = {
   imagerie: 'Imagerie',
   endoscopie: 'Endoscopie',
   anatomopathologie: 'Anatomo-patho',
+  cardiologie: 'Cardiologie',
+  neurologie: 'Neurologie (EEG)',
+  kinesitherapie: 'Kinésithérapie',
+  polysomnographie: 'Centre de sommeil',
+  dialyse: 'Dialyse',
   autre: 'Autre',
 };
+// CHU de l'agent connecté (28/11/2026) : la passerelle exige chuId pour agréger
+// les résultats de tous les services paracliniques. Lu dans le jeton ; sinon
+// (jeton en cookie httpOnly) dans la session du module.
+async function chuDeLAgent(): Promise<string> {
+  const vus: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) vus.push(localStorage.getItem(localStorage.key(i) || '') || '');
+  } catch { /* stockage indisponible */ }
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) vus.push(sessionStorage.getItem(sessionStorage.key(i) || '') || '');
+  } catch { /* stockage indisponible */ }
+  for (const v of vus) {
+    const m = String(v).match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);
+    if (!m) continue;
+    try {
+      const b = m[0].split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const p = JSON.parse(decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4)))));
+      const id = p?.services?.[0]?.chu?.id ?? p?.chuId;
+      if (id) return String(id);
+    } catch { /* jeton illisible */ }
+  }
+  const s = await fetch('/api/session', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return s?.chu?.id ? String(s.chu.id) : '';
+}
+
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
@@ -92,8 +127,11 @@ export default function ResultatsParacliniquesTab({ patientId }: Props) {
   const fetchResultats = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/patients/${patientId}/resultats`);
-      setResultats(Array.isArray(res.data) ? res.data : []);
+      // La passerelle renvoie { data, total } : les résultats sont dans data.
+      const chuId = await chuDeLAgent();
+      const res = await api.get(`/patients/${patientId}/resultats`, { params: { chuId } });
+      const liste = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
+      setResultats(liste);
     } catch (err: any) {
       // L'endpoint des résultats paracliniques n'est pas encore disponible côté
       // backend (404) : on affiche un état vide au lieu de faire échouer l'onglet.
@@ -172,7 +210,7 @@ export default function ResultatsParacliniquesTab({ patientId }: Props) {
                   <div>
                     <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{selectedResult.examen}</h2>
                     <div style={{ fontSize: 13, color: ehr.textMuted, fontWeight: 600, marginTop: 2 }}>
-                      {typeLabels[selectedResult.type]} · ID: {selectedResult.id}
+                      {typeLabels[selectedResult.type]}
                     </div>
                   </div>
                 </div>
