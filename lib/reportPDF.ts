@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from './dateFormat';
-import { getTypeLabel } from './generatePDF';
+import { getTypeLabel, nomChuCourant } from './generatePDF';
 import { escapeHtml, renderHtmlToPdf } from './pdfUtils';
 import { PENDING_STATUSES } from './statusLabels';
 
@@ -51,7 +51,7 @@ function tableHtml(headers: string[], rows: string[][]): string {
 // Le rapport ne contient que l'essentiel : indicateurs clés, volume mensuel
 // et répartition par type d'examen — pas de liste d'examens ni de sous-rapport
 // hebdomadaire, pour rester court et lisible.
-function buildReportHtml(data: ReportPdfData): string {
+function buildReportHtml(data: ReportPdfData, nomChu: string): string {
   const { stats, periodLabel, filteredMonthlyData } = data;
   const generatedAt = formatDateTime(new Date());
   const monthlyRows = (filteredMonthlyData ?? stats.monthlyData).map(
@@ -99,12 +99,12 @@ ${tableHtml(['Mois', "Nombre d'examens"], monthlyRows)}
 <div class="section">Répartition par type d'examen</div>
 ${tableHtml(["Type d'examen", 'Nombre', 'Pourcentage'], typeRows)}
 
-<div class="footer">Document généré le ${escapeHtml(generatedAt)} — CHU Andrainjato — Service d'Anatomie Pathologique</div>
+<div class="footer">Document généré le ${escapeHtml(generatedAt)} ${nomChu ? `— ${escapeHtml(nomChu)} ` : ''}— Service d'Anatomie Pathologique</div>
 </div></body></html>`;
 }
 
 export async function generateReportPDF(data: ReportPdfData): Promise<void> {
-  const html = buildReportHtml(data);
+  const html = buildReportHtml(data, await nomChuCourant());
   const dateSlug = formatDate(new Date()).replace(/\//g, '-');
   const filename = `Rapport-Anapath-${dateSlug}.pdf`;
   await renderHtmlToPdf(html, filename, 1600);

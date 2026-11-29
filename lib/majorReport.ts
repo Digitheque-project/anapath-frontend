@@ -11,7 +11,7 @@
 
 import { PENDING_STATUSES } from './statusLabels';
 import { escapeHtml, renderHtmlToPdf } from './pdfUtils';
-import { enteteOfficielHtml } from './generatePDF';
+import { enteteOfficielHtml, nomChuCourant } from './generatePDF';
 
 export interface MajorRequest {
   anapathId?: string;
@@ -241,6 +241,7 @@ export async function exportMajorReportExcel(
 ): Promise<void> {
   const mod = await import('exceljs');
   const ExcelJS = (mod as any).default ?? mod;
+  const nomChu = await nomChuCourant();
 
   const t1 = buildTableau1(requests);
   const t2 = buildTableau2(requests);
@@ -273,7 +274,7 @@ export async function exportMajorReportExcel(
 
   ws.mergeCells('A2:H2');
   const sub = ws.getCell('A2');
-  sub.value = 'CHU Andrainjato Fianarantsoa';
+  sub.value = nomChu;
   sub.font = { name: FONT, size: 11 };
   sub.alignment = { horizontal: 'center' };
 
@@ -351,7 +352,7 @@ export async function exportMajorReportExcel(
   const foot = ws.getCell(footRow, 1);
   foot.value =
     `Document généré le ${new Date().toLocaleString('fr-FR', { hour12: false })}` +
-    " — Service d'Anatomie et Cytologie Pathologiques — CHU Andrainjato";
+    ` — Service d'Anatomie et Cytologie Pathologiques${nomChu ? ` — ${nomChu}` : ''}`;
   foot.font = { name: FONT, size: 8, color: { argb: 'FF808080' } };
   foot.alignment = { horizontal: 'center' };
 
@@ -375,6 +376,7 @@ export async function exportMajorReportPDF(
   requests: MajorRequest[],
   periodeLabel: string,
 ): Promise<void> {
+  const nomChu = await nomChuCourant();
   const t1 = buildTableau1(requests);
   const t2 = buildTableau2(requests);
   const total = tableau1Total(t1);
@@ -436,7 +438,7 @@ th{background:#e8edf5;font-weight:bold;}
 
   <div style="margin-top:16px;text-align:center;font-size:8px;color:#666;border-top:1px solid #ccc;padding-top:6px;">
     Document généré le ${escapeHtml(new Date().toLocaleString('fr-FR', { hour12: false }))}
-    — Service d'Anatomie et Cytologie Pathologiques — CHU Andrainjato
+    — Service d'Anatomie et Cytologie Pathologiques${nomChu ? ` — ${escapeHtml(nomChu)}` : ''}
   </div>
 </div>
 </body></html>`;

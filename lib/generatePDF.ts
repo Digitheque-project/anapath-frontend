@@ -42,6 +42,20 @@ async function loadChuLogo(): Promise<string> {
  * rendu : logo du CHU à gauche ; République, devise, Ministère, CHU de la
  * session et service centrés (29/11/2026).
  */
+/** Nom du CHU de la session (jamais écrit en dur) — 29/11/2026. */
+export async function nomChuCourant(): Promise<string> {
+  try {
+    const res = await fetch('/api/session', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      return String(data?.chu?.name ?? data?.chu?.nom ?? '');
+    }
+  } catch {
+    // session indisponible : pas de nom de CHU
+  }
+  return '';
+}
+
 export async function enteteOfficielHtml(service: string): Promise<string> {
   const logo = await loadChuLogo();
   const trait = '<div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>';
