@@ -11,6 +11,7 @@
 
 import { PENDING_STATUSES } from './statusLabels';
 import { escapeHtml, renderHtmlToPdf } from './pdfUtils';
+import { enteteOfficielHtml } from './generatePDF';
 
 export interface MajorRequest {
   anapathId?: string;
@@ -417,8 +418,8 @@ th{background:#e8edf5;font-weight:bold;}
 .muted{color:#999;font-size:8.5px;}
 </style></head><body>
 <div class="page">
+  ${await enteteOfficielHtml("Service d'anatomie et cytologie pathologiques")}
   <h1>RAPPORT HEBDOMADAIRE DU SERVICE ANATOMIE ET CYTOLOGIE PATHOLOGIQUES</h1>
-  <h2>CHU Andrainjato Fianarantsoa</h2>
   <div class="date">DATE : ${escapeHtml(periodeLabel)}</div>
 
   <div class="section-title">VOLET ACTIVITÉ</div>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '@/lib/api';
 import { renderHtmlToPdf, escapeHtml } from '@/lib/pdfUtils';
+import { enteteOfficielHtml } from '@/lib/generatePDF';
 import { formatDateLong } from '@/lib/dateFormat';
 import { appendFinalSegment } from '@/lib/formatTranscript';
 import { useAuth } from './AuthProvider';
@@ -123,6 +124,7 @@ export default function ExamenSpeculumForm({
           .sig-label { margin-top: 6px; font-size: 12px; font-weight: bold; color: #414752; }
         </style></head>
         <body>
+          ${await enteteOfficielHtml("Service d'anatomie pathologique")}
           <h1>Examen Spéculum</h1>
           <p class="muted">${escapeHtml(anapathId ?? '')}${anapathId && patientName ? ' — ' : ''}${escapeHtml(patientName ?? '')} — ${escapeHtml(formatDateLong(new Date()))}</p>
 

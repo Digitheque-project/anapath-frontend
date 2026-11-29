@@ -37,6 +37,28 @@ async function loadChuLogo(): Promise<string> {
   return loadImageAsBase64(FALLBACK_LOGO);
 }
 
+/**
+ * En-tête officiel en HTML (styles en ligne), identique à celui du compte
+ * rendu : logo du CHU à gauche ; République, devise, Ministère, CHU de la
+ * session et service centrés (29/11/2026).
+ */
+export async function enteteOfficielHtml(service: string): Promise<string> {
+  const logo = await loadChuLogo();
+  const trait = '<div style="width:60px;border-top:1px solid #000;margin:3px auto"></div>';
+  return `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:8px;border-bottom:1.5px solid #000;font-family:'Times New Roman',serif;color:#000">
+    <img src="${logo}" alt="" style="width:62px;height:62px;object-fit:contain"/>
+    <div style="text-align:center;flex:1;font-size:11px;line-height:1.35">
+      <div style="font-weight:bold;font-size:12px">REPOBLIKAN'I MADAGASIKARA</div>
+      <div style="font-style:italic">Fitiavana – Tanindrazana – Fandrosoana</div>
+      ${trait}
+      <div style="font-weight:bold;text-transform:uppercase">Ministère de la Santé Publique</div>
+      ${nomChuSession ? `${trait}<div style="font-weight:bold;text-transform:uppercase">${escapeHtml(nomChuSession)}</div>` : ''}
+      <div style="text-transform:uppercase">${escapeHtml(service)}</div>
+    </div>
+    <div style="width:62px"></div>
+  </div>`;
+}
+
 const PERSONNEL = [
   { f: 'Chef de service', n: 'P. ANDRIAMAMPIONONA T. Francine' },
   { f: 'Chef de travaux', n: 'Dr LAZA Odilon' },
