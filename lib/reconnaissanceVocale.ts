@@ -46,11 +46,13 @@ class ReconnaissanceServeur {
   onresult: ((e: any) => void) | null = null;
   onerror: ((e: any) => void) | null = null;
   onend: (() => void) | null = null;
+  onstart: (() => void) | null = null;
 
   private flux: MediaStream | null = null;
   private contexte: AudioContext | null = null;
   private enregistreur: MediaRecorder | null = null;
   private morceaux: Blob[] = [];
+  private finSegment: Promise<void> = Promise.resolve();
   private voixEntendue = false;
   private derniereVoix = 0;
   private debutSegment = 0;
@@ -69,6 +71,12 @@ class ReconnaissanceServeur {
       this.onend?.();
       return;
     }
+    // Arrêté pendant la demande d'autorisation du micro : on le relâche.
+    if (!this.enCours) {
+      this.flux.getTracks().forEach((t) => t.stop());
+      this.flux = null;
+      return;
+    }
     const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
     this.contexte = new Ctx();
     const source = this.contexte!.createMediaStreamSource(this.flux);
@@ -77,6 +85,7 @@ class ReconnaissanceServeur {
     source.connect(analyseur);
     const echantillons = new Float32Array(analyseur.fftSize);
     this.nouveauSegment();
+    this.onstart?.();
     this.minuteur = setInterval(() => {
       analyseur.getFloatTimeDomainData(echantillons);
       let somme = 0;
@@ -102,8 +111,8 @@ class ReconnaissanceServeur {
     this.contexte?.close().catch(() => {});
     this.flux = null;
     this.contexte = null;
-    // onend une fois les dernières phrases transcrites.
-    this.file = this.file.then(() => this.onend?.());
+    // onend une fois la dernière phrase enregistrée puis transcrite.
+    void this.finSegment.then(() => this.file).then(() => this.onend?.());
   }
 
   abort() {
@@ -116,10 +125,14 @@ class ReconnaissanceServeur {
       (t) => (window as any).MediaRecorder?.isTypeSupported?.(t),
     );
     const enr = new MediaRecorder(this.flux, type ? { mimeType: type } : undefined);
-    this.morceaux = [];
+    // Chaque enregistrement garde SES morceaux (07/12/2026) : ils arrivent après
+    // l'arrêt, quand la phrase suivante a déjà commencé. Rangés dans celle-ci,
+    // ils étaient perdus.
+    const morceaux: Blob[] = [];
+    this.morceaux = morceaux;
     this.voixEntendue = false;
     this.debutSegment = Date.now();
-    enr.ondataavailable = (e) => e.data.size && this.morceaux.push(e.data);
+    enr.ondataavailable = (e) => e.data.size && morceaux.push(e.data);
     enr.start();
     this.enregistreur = enr;
   }
@@ -130,15 +143,20 @@ class ReconnaissanceServeur {
     const avecVoix = this.voixEntendue;
     const morceaux = this.morceaux;
     this.enregistreur = null;
-    enr.onstop = () => {
-      if (avecVoix && morceaux.length) {
-        const audio = new Blob(morceaux, { type: enr.mimeType || 'audio/webm' });
-        this.file = this.file.then(() => this.transcrire(audio));
+    this.finSegment = new Promise((fini) => {
+      enr.onstop = () => {
+        if (avecVoix && morceaux.length) {
+          const audio = new Blob(morceaux, { type: enr.mimeType || 'audio/webm' });
+          this.file = this.file.then(() => this.transcrire(audio));
+        }
+        fini();
+      };
+      try {
+        enr.stop();
+      } catch {
+        fini(); // déjà arrêté
       }
-    };
-    try {
-      enr.stop();
-    } catch { /* déjà arrêté */ }
+    });
     if (continuer && this.enCours) this.nouveauSegment();
   }
 
@@ -156,7 +174,7 @@ class ReconnaissanceServeur {
       if (!r.ok) throw new Error(String(r.status));
       const { texte } = await r.json();
       if (texte && String(texte).trim()) {
-        const resultat: any = [{ transcript: String(texte).trim(), confidence: 1 }];
+        const resultat: any = [{ transcript: `${String(texte).trim()} `, confidence: 1 }];
         resultat.isFinal = true;
         this.onresult?.({ resultIndex: 0, results: [resultat] });
       }
