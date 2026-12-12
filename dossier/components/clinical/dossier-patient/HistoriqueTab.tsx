@@ -2,6 +2,7 @@
 // Repris du dossier patient du Bloc (Anesthesie-Reanimation_frontend) — lecture seule
 // dans l'anapath : la session et les appels passent par le relais /api/passerelle.
 
+import { ValeurOuFichier } from "./ApercuFichier";
 import React, { useState, useEffect } from 'react';
 import { dossierPatientApi as api } from '@/dossier/lib/clinical/dossier-patient-api';
 import { History, Clock, User } from 'lucide-react';
@@ -142,7 +143,7 @@ export default function HistoriqueTab({ patientId, chuId }: Props) {
                   <span className="font-semibold">{capitalizeKey} :</span>
                   <ul className="list-disc pl-5 mt-1 space-y-1">
                     {value.map((item, idx) => (
-                      <li key={idx}>{typeof item === 'object' ? renderDetails(item, depth + 1) : String(item)}</li>
+                      <li key={idx}>{typeof item === 'object' ? renderDetails(item, depth + 1) : <ValeurOuFichier valeur={item} />}</li>
                     ))}
                   </ul>
                 </div>
@@ -163,7 +164,7 @@ export default function HistoriqueTab({ patientId, chuId }: Props) {
 
             return (
               <div key={key} className="text-gray-700">
-                <span className="font-semibold">{capitalizeKey} :</span> {displayValue}
+                <span className="font-semibold">{capitalizeKey} :</span> <ValeurOuFichier valeur={displayValue} />
               </div>
             );
           })}
@@ -171,7 +172,7 @@ export default function HistoriqueTab({ patientId, chuId }: Props) {
       );
     }
 
-    return <span>{String(valeurs)}</span>;
+    return <span><ValeurOuFichier valeur={valeurs} /></span>;
   };
 
   return (
