@@ -4,16 +4,33 @@ import React, { useEffect, useState } from "react";
 
 /**
  * Fichier joint affiché dans l'historique / le dossier patient : une image s'affiche directement
- * (miniature cliquable), un autre fichier (PDF...) s'ouvre par un bouton. Le service Upload exige
- * le jeton de connexion (GET /files/... → 401 sans en-tête), d'où le téléchargement en blob : un
- * simple <img src> ou lien ne fonctionne pas. Le jeton n'est envoyé qu'à la passerelle du CHU.
+ * (miniature cliquable), un autre fichier (PDF...) s'ouvre par un bouton.
+ * - Les services de fichiers exigent le jeton de connexion (401 sans en-tête) : le fichier est
+ *   donc téléchargé en blob, un simple <img src> ou lien ne fonctionne pas.
+ * - Le fichier est toujours relu via la passerelle du CHU (NEXT_PUBLIC_GATEWAY_URL) avec le
+ *   chemin du lien : un lien enregistré avec une ancienne adresse (autre passerelle Render,
+ *   futur serveur de l'hôpital) reste lisible, et le jeton ne part jamais vers un autre site.
  */
 
-const EXT_IMAGE = /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i;
-const URL_FICHIER = /^(https?:\/\/\S+)?\/files\/[^\s/]+$/i;
+const EXT_IMAGE = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
+const EXT_AUTRE = /\.(pdf|docx?|xlsx?|pptx?|txt|csv|zip|rar|mp4|mp3|wav|dcm)$/i;
+// Chemins des fichiers servis par les services du CHU (Upload, EEG, anciens /uploads).
+const CHEMIN_FICHIER = /\/(files|upload\/image|uploads)\/[^\s/?#]+$/i;
+
+function cheminDe(valeur: string): string | null {
+  const v = valeur.trim();
+  try {
+    const u = new URL(v, "http://local");
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (!/^https?:\/\//i.test(v) && !v.startsWith("/")) return null;
+    return CHEMIN_FICHIER.test(u.pathname) ? `${u.pathname}${u.search}` : null;
+  } catch {
+    return null;
+  }
+}
 
 export function estFichierJoint(valeur: unknown): valeur is string {
-  return typeof valeur === "string" && URL_FICHIER.test(valeur.trim());
+  return typeof valeur === "string" && !/\s/.test(valeur.trim()) && cheminDe(valeur) !== null;
 }
 
 function lireJeton(): string | null {
@@ -25,49 +42,60 @@ function lireJeton(): string | null {
   return null;
 }
 
-function urlComplete(url: string): string {
-  const passerelle = (process.env.NEXT_PUBLIC_GATEWAY_URL || "").replace(/\/+$/, "");
-  return /^https?:\/\//i.test(url) ? url : `${passerelle}${url}`;
-}
-
-function memeOrigineQuePasserelle(url: string): boolean {
-  try {
-    const passerelle = process.env.NEXT_PUBLIC_GATEWAY_URL;
-    if (!passerelle) return false;
-    return new URL(url).origin === new URL(passerelle).origin;
-  } catch {
-    return false;
-  }
-}
-
-async function chargerBlob(url: string): Promise<string> {
-  const complete = urlComplete(url);
-  const jeton = memeOrigineQuePasserelle(complete) ? lireJeton() : null;
-  const r = await fetch(complete, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-  if (!r.ok) throw new Error(String(r.status));
-  return URL.createObjectURL(await r.blob());
+async function chargerBlob(url: string): Promise<Blob> {
+  const passerelle = (process.env.NEXT_PUBLIC_GATEWAY_URL || "").trim().replace(/\/+$/, "");
+  const chemin = cheminDe(url);
+  // Sans passerelle configurée : lien tel quel, sans jeton.
+  const cible = passerelle && chemin ? `${passerelle}${chemin}` : url;
+  const jeton = passerelle && chemin ? lireJeton() : null;
+  const r = await fetch(cible, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+  if (!r.ok) throw new Error(r.status === 404 ? "introuvable" : String(r.status));
+  return r.blob();
 }
 
 export function ApercuFichier({ url }: { url: string }) {
-  const estImage = EXT_IMAGE.test(url);
-  const nom = decodeURIComponent(url.split("/").pop() || "fichier");
+  const chemin = cheminDe(url) ?? url;
+  const nomBrut = chemin.split("?")[0].split("/").pop() || "fichier";
+  let nom = nomBrut;
+  try {
+    nom = decodeURIComponent(nomBrut);
+  } catch {
+    /* nom non encodé */
+  }
+  const autreFichier = EXT_AUTRE.test(nom);
   const [src, setSrc] = useState<string | null>(null);
-  const [erreur, setErreur] = useState(false);
+  const [etat, setEtat] = useState<"chargement" | "image" | "fichier" | "introuvable" | "erreur">(
+    autreFichier ? "fichier" : "chargement",
+  );
 
   useEffect(() => {
-    if (!estImage) return;
+    if (autreFichier) return;
     let lien: string | null = null;
     let actif = true;
     chargerBlob(url)
-      .then((u) => { lien = u; if (actif) setSrc(u); else URL.revokeObjectURL(u); })
-      .catch(() => actif && setErreur(true));
-    return () => { actif = false; if (lien) URL.revokeObjectURL(lien); };
-  }, [url, estImage]);
+      .then((blob) => {
+        if (!actif) return;
+        if (blob.type.startsWith("image/") || (!blob.type && EXT_IMAGE.test(nom))) {
+          lien = URL.createObjectURL(blob);
+          setSrc(lien);
+          setEtat("image");
+        } else {
+          setEtat("fichier");
+        }
+      })
+      .catch((err: unknown) => {
+        if (actif) setEtat(err instanceof Error && err.message === "introuvable" ? "introuvable" : "erreur");
+      });
+    return () => {
+      actif = false;
+      if (lien) URL.revokeObjectURL(lien);
+    };
+  }, [url, nom, autreFichier]);
 
   const ouvrir = async () => {
     const fenetre = window.open("", "_blank");
     try {
-      const u = src || (await chargerBlob(url));
+      const u = src || URL.createObjectURL(await chargerBlob(url));
       if (fenetre) fenetre.location.href = u;
       else window.location.href = u;
     } catch {
@@ -76,7 +104,7 @@ export function ApercuFichier({ url }: { url: string }) {
     }
   };
 
-  if (estImage && src) {
+  if (etat === "image" && src) {
     return (
       <button type="button" onClick={ouvrir} title="Agrandir" className="mt-1 block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,12 +112,19 @@ export function ApercuFichier({ url }: { url: string }) {
       </button>
     );
   }
-  if (estImage && !erreur) {
-    return <span className="text-xs italic text-slate-400">Chargement de l&apos;image…</span>;
+  if (etat === "chargement") {
+    return <span className="text-xs italic text-slate-400">Chargement du fichier…</span>;
+  }
+  if (etat === "introuvable") {
+    return <span className="text-xs italic text-slate-400">Fichier joint introuvable sur le serveur.</span>;
   }
   return (
-    <button type="button" onClick={ouvrir} className="mt-1 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-slate-100">
-      📎 Ouvrir {estImage ? "l'image" : "le fichier"}
+    <button
+      type="button"
+      onClick={ouvrir}
+      className="mt-1 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-sky-700 hover:bg-slate-100"
+    >
+      📎 Ouvrir le fichier
     </button>
   );
 }
