@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { ehr } from '@/dossier/lib/clinical/ehr-theme';
+import { NumberInput } from "@/components/ui/NumberInput";
 
 export type ExamenPhysiqueData = {
   fc: string;
@@ -97,35 +98,35 @@ export function ExamenPhysiquePanel({ value, onChange }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         <div>
           <label style={labelAbove}>Fréq. cardiaque (bpm)</label>
-          <input style={inputBase} type="number" value={value.fc} onChange={e => patch({ fc: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.fc} onChange={e => patch({ fc: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>Fréq. respiratoire (c/min)</label>
-          <input style={inputBase} type="number" value={value.fr} onChange={e => patch({ fr: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.fr} onChange={e => patch({ fr: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>TA Systolique (mmHg)</label>
-          <input style={inputBase} type="number" value={value.taSystolique} onChange={e => patch({ taSystolique: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.taSystolique} onChange={e => patch({ taSystolique: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>TA Diastolique (mmHg)</label>
-          <input style={inputBase} type="number" value={value.taDiastolique} onChange={e => patch({ taDiastolique: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.taDiastolique} onChange={e => patch({ taDiastolique: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>SPO2 (%)</label>
-          <input style={inputBase} type="number" value={value.spo2} onChange={e => patch({ spo2: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.spo2} onChange={e => patch({ spo2: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>Température (°C)</label>
-          <input style={inputBase} type="number" value={value.temperature} onChange={e => patch({ temperature: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.temperature} onChange={e => patch({ temperature: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>Glycémie capilaire (mmol/l)</label>
-          <input style={inputBase} type="number" step="0.1" value={value.glycemie} onChange={e => patch({ glycemie: e.target.value })} />
+          <NumberInput style={inputBase} type="number" step="0.1" value={value.glycemie} onChange={e => patch({ glycemie: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>TRC (secondes)</label>
-          <input style={inputBase} type="number" value={value.trc} onChange={e => patch({ trc: e.target.value })} />
+          <NumberInput style={inputBase} type="number" value={value.trc} onChange={e => patch({ trc: e.target.value })} />
         </div>
       </div>
 
@@ -133,11 +134,11 @@ export function ExamenPhysiquePanel({ value, onChange }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         <div>
           <label style={labelAbove}>Poids (kg)</label>
-          <input style={inputBase} type="number" step="0.1" value={value.poids} onChange={e => patch({ poids: e.target.value })} />
+          <NumberInput style={inputBase} type="number" step="0.1" value={value.poids} onChange={e => patch({ poids: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>Taille longueur (cm)</label>
-          <input style={inputBase} type="number" step="0.1" value={value.taille} onChange={e => patch({ taille: e.target.value })} />
+          <NumberInput style={inputBase} type="number" step="0.1" value={value.taille} onChange={e => patch({ taille: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>IMC</label>
@@ -153,11 +154,11 @@ export function ExamenPhysiquePanel({ value, onChange }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         <div>
           <label style={labelAbove}>Périmètre crânien (cm)</label>
-          <input style={inputBase} type="number" step="0.1" value={value.pcBebes} onChange={e => patch({ pcBebes: e.target.value })} />
+          <NumberInput style={inputBase} type="number" step="0.1" value={value.pcBebes} onChange={e => patch({ pcBebes: e.target.value })} />
         </div>
         <div>
           <label style={labelAbove}>Périmètre brachial (cm)</label>
-          <input style={inputBase} type="number" step="0.1" value={value.pbBebes} onChange={e => patch({ pbBebes: e.target.value })} />
+          <NumberInput style={inputBase} type="number" step="0.1" value={value.pbBebes} onChange={e => patch({ pbBebes: e.target.value })} />
         </div>
       </div>
     </div>
