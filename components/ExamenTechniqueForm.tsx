@@ -18,6 +18,9 @@ interface ExamenTechniqueFormProps {
   anapathId?: string;
   patientName?: string;
   initialData?: ExamenTechniqueData | null;
+  /** Étape faite avant l'examen technique (spéculum du FCV, diagnostic de cytoponction) : rappelée en lecture seule. */
+  examenSpeculum?: Record<string, any> | null;
+  diagnosticCytoponction?: Record<string, any> | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -27,9 +30,34 @@ export default function ExamenTechniqueForm({
   anapathId,
   patientName,
   initialData,
+  examenSpeculum,
+  diagnosticCytoponction,
   onClose,
   onSaved,
 }: ExamenTechniqueFormProps) {
+  // Ce qui a été saisi à l'étape précédente, utile au technicien pour rédiger son compte rendu.
+  const etapePrecedente: { titre: string; champs: [string, string | undefined][] } | null = examenSpeculum
+    ? {
+        titre: 'Examen au spéculum (étape précédente)',
+        champs: [
+          ['Date', examenSpeculum.dateExamen ? new Date(examenSpeculum.dateExamen).toLocaleDateString('fr-FR') : undefined],
+          ['Prélèvement', examenSpeculum.prelevementDetails],
+          ['Fixation', examenSpeculum.fixation],
+          ['Observations cliniques', examenSpeculum.observations],
+          ['Préleveur', examenSpeculum.preleveurSignature],
+        ],
+      }
+    : diagnosticCytoponction
+      ? {
+          titre: 'Diagnostic de cytoponction (étape précédente)',
+          champs: [
+            ['Site prélevé', diagnosticCytoponction.sitePreleve],
+            ['Organe concerné', diagnosticCytoponction.organe],
+            ['Fixation', diagnosticCytoponction.fixation],
+            ['Validé par', diagnosticCytoponction.validatedByName],
+          ],
+        }
+      : null;
   const alreadyValidated = Boolean(initialData?.compteRendu);
   const [compteRendu, setCompteRendu] = useState(initialData?.compteRendu ?? '');
   const [interim, setInterim] = useState('');
@@ -74,6 +102,20 @@ export default function ExamenTechniqueForm({
             {anapathId ? `${anapathId} — ` : ''}{patientName || 'Patient'} — compte rendu de l&apos;examen technique. La
             validation clôt le travail du technicien et notifie le pathologiste.
           </p>
+
+          {etapePrecedente && (
+            <div className="rounded-lg border border-primary/15 bg-surface-container-low p-3">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">{etapePrecedente.titre}</p>
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                {etapePrecedente.champs.filter(([, v]) => v && String(v).trim()).map(([libelle, valeur]) => (
+                  <div key={libelle} className={libelle === 'Observations cliniques' ? 'sm:col-span-2' : ''}>
+                    <dt className="text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">{libelle}</dt>
+                    <dd className="whitespace-pre-wrap text-sm text-on-surface">{valeur}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">

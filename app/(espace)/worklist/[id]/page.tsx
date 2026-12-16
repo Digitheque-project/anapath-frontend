@@ -956,6 +956,8 @@ export default function WorklistDetailPage() {
           anapathId={request.anapathId}
           patientName={patient?.nomComplet || patient?.nom || request.patientId}
           initialData={request.examenTechnique}
+          examenSpeculum={request.examenSpeculum}
+          diagnosticCytoponction={request.diagnosticCytoponction}
           onClose={() => setShowTech(false)}
           onSaved={async () => {
             setShowTech(false);
