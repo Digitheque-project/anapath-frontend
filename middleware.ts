@@ -80,7 +80,10 @@ export function middleware(request: NextRequest) {
 
   for (const route of PROTECTED_ROUTES) {
     if (pathname.startsWith(route.path)) {
-      if (isConsultationProfile && route.blockedForMajor) {
+      // Le chef de service valide les comptes rendus : le Fil de travail lui est ouvert (le menu
+      // le lui propose déjà) ; sans cette exception, il était renvoyé au tableau de bord.
+      const ouvertAuChef = route.path === '/worklist' && isChefRole(entry?.roleName);
+      if (isConsultationProfile && route.blockedForMajor && !ouvertAuChef) {
         return NextResponse.redirect(
           publicUrl(request, '/dashboard'),
         );
