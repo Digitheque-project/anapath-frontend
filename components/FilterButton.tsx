@@ -21,6 +21,8 @@ interface FilterButtonProps {
   sections: FilterSection[];
   /** Nombre de critères actifs affiché en badge (défaut : somme des valeurs sélectionnées). */
   activeCount?: number;
+  /** Filtres toujours affichés et appliqués dès qu'on change une valeur (pas d'icône, pas de bouton Appliquer). */
+  inline?: boolean;
 }
 
 interface MultiSelectProps {
@@ -85,7 +87,49 @@ function MultiSelectDropdown({ placeholder, options, value, onChange }: MultiSel
 }
 
 /** Bouton "Filtrer" générique : ouvre un panneau de menus déroulants, se ferme au clic extérieur. */
-export default function FilterButton({ sections, activeCount }: FilterButtonProps) {
+export default function FilterButton({ sections, activeCount, inline }: FilterButtonProps) {
+  if (inline) return <FiltresVisibles sections={sections} />;
+  return <FiltresDansPanneau sections={sections} activeCount={activeCount} />;
+}
+
+/** Filtres posés directement sur la page, appliqués à chaque changement. */
+function FiltresVisibles({ sections }: { sections: FilterSection[] }) {
+  const actifs = sections.some((s) => s.value.length > 0);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      {sections.map((s) => (
+        <div key={s.key} className="w-52">
+          <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">{s.label}</p>
+          {s.multiple ? (
+            <MultiSelectDropdown placeholder={s.placeholder} options={s.options} value={s.value} onChange={s.onChange} />
+          ) : (
+            <select
+              value={s.value[0] ?? ''}
+              onChange={(e) => s.onChange(e.target.value ? [e.target.value] : [])}
+              className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] bg-white text-sm text-slate-800 focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#006A8C]/20 transition-colors"
+            >
+              <option value="">{s.placeholder}</option>
+              {s.options.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      ))}
+      {actifs && (
+        <button
+          type="button"
+          onClick={() => sections.forEach((s) => s.onChange([]))}
+          className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100 transition-colors"
+        >
+          Réinitialiser
+        </button>
+      )}
+    </div>
+  );
+}
+
+function FiltresDansPanneau({ sections, activeCount }: FilterButtonProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const rootRef = useRef<HTMLDivElement>(null);

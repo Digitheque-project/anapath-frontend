@@ -327,9 +327,10 @@ export default function WorklistPage() {
 
           <UrgenceStatsCards requests={filteredRequests} />
 
-          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div className="flex items-end justify-between gap-3 mb-4 flex-wrap">
             <LocalSearchBox value={localQuery} onChange={setLocalQuery} placeholder="Rechercher dans le fil de travail..." />
             <FilterButton
+              inline
               sections={[
                 {
                   key: 'urgence',
