@@ -57,7 +57,9 @@ export default function ExamenSpeculumForm({
   const [observations, setObservations] = useState(initialData?.observations ?? '');
   const [observationsInterim, setObservationsInterim] = useState('');
   const [prelevementDetails, setPrelevementDetails] = useState(initialData?.prelevementDetails ?? '');
-  const [dateExamen, setDateExamen] = useState(initialData?.dateExamen ?? today());
+  // Date de l'examen = le jour où il est réalisé (pas une planification) : prise
+  // automatiquement, plus demandée à l'utilisateur (16/12/2026).
+  const [dateExamen] = useState(initialData?.dateExamen ?? today());
   const [fixation, setFixation] = useState(initialData?.fixation ?? '');
   // Prescripteur et préleveur sont renseignés AUTOMATIQUEMENT et ne sont pas
   // modifiables : le prescripteur est l'auteur de la prescription (compte, ou
@@ -231,23 +233,7 @@ export default function ExamenSpeculumForm({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-            Date de l&apos;examen <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <input
-              type="date"
-              value={dateExamen}
-              onChange={(e) => setDateExamen(e.target.value)}
-              className="w-full h-11 px-3 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface appearance-none"
-            />
-            <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-lg">
-              calendar_today
-            </span>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4">
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
             Fixation <span className="text-red-500">*</span>
