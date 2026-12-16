@@ -1,7 +1,6 @@
 import { formatDate, formatDateTime } from './dateFormat';
 import { getTypeLabel, nomChuCourant } from './generatePDF';
 import { escapeHtml, renderHtmlToPdf } from './pdfUtils';
-import { PENDING_STATUSES } from './statusLabels';
 
 export interface ReportPdfRequestRow {
   anapathId: string;
@@ -63,10 +62,6 @@ function buildReportHtml(data: ReportPdfData, nomChu: string): string {
     return [getTypeLabel(type), `${count}`, `${pct}%`];
   });
 
-  const pending = PENDING_STATUSES.reduce(
-    (sum, status) => sum + (stats.byStatus[status] || 0),
-    0,
-  );
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
 <style>
@@ -87,9 +82,8 @@ th{background:#e8edf5;font-weight:bold;}
 
 <div class="section">Indicateurs clés</div>
 <div class="kpi">
-  <div><div class="v">${stats.total}</div><div class="l">Total examens</div></div>
+  <div><div class="v">${stats.total}</div><div class="l">Résultats rendus</div></div>
   <div><div class="v">${stats.byStatus['VALIDE'] || 0}</div><div class="l">Validés</div></div>
-  <div><div class="v">${pending}</div><div class="l">En attente</div></div>
   <div><div class="v">${stats.tatMoyen.toFixed(1)} j</div><div class="l">Délai moyen</div></div>
 </div>
 

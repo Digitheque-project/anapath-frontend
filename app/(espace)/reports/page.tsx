@@ -14,11 +14,14 @@ import {
 } from '@/lib/weekUtils';
 import { statusLabel } from '@/lib/statusLabels';
 import { PENDING_STATUSES } from '@/lib/statusLabels';
+
+/** Examens dont le résultat est rendu : seuls comptés dans les rapports. */
+const STATUTS_RESULTAT_RENDU = ['VALIDE', 'ARCHIVE'];
 import { getServiceDisplayName } from '@/lib/serviceDisplay';
 import { generateReportPDF, type ReportPdfData } from '@/lib/reportPDF';
 import { getTypeLabel } from '@/lib/generatePDF';
 import { isMajorRole, isSecretaireUser, isChefRole } from '@/lib/roles';
-import { getPrescriptionsRefusees, envoyerRapportAuMajor } from '@/lib/api';
+import { envoyerRapportAuMajor } from '@/lib/api';
 import {
   buildTableau1,
   buildTableau2,
@@ -146,7 +149,9 @@ export default function ReportsPage() {
   const [envoyantAuMajor, setEnvoyantAuMajor] = useState(false);
   const [envoyeMessage, setEnvoyeMessage] = useState<string | null>(null);
   const [requests, setRequests] = useState<AnapathRequest[]>([]);
-  const [refusedCount, setRefusedCount] = useState(0);
+  // Tous les examens (rapport modèle CHU, qui compte aussi ceux « en cours ») ; `requests` ne
+  // garde que les résultats déjà rendus (16/12/2026 : le rapport n'affiche que le travail fait).
+  const [tousExamens, setTousExamens] = useState<AnapathRequest[]>([]);
   const [filteredRequests, setFilteredRequests] = useState<AnapathRequest[]>([]);
   const [stats, setStats] = useState<Statistics>({
     total: 0, byType: {}, byStatus: {}, monthlyData: [], tatMoyen: 0
@@ -171,7 +176,6 @@ export default function ReportsPage() {
     axios.get(`${API_BASE}/anapath/report-settings`)
       .then((res) => setAutoReportEnabled(Boolean(res.data?.autoWeeklyReportEnabled)))
       .catch(() => {});
-    getPrescriptionsRefusees().then((rows) => setRefusedCount(rows.length));
   }, []);
 
   useEffect(() => {
@@ -192,7 +196,9 @@ export default function ReportsPage() {
     try {
       if (silencieux !== true) setLoading(true);
       const response = await axios.get(`${API_BASE}/anapath`);
-      const data = response.data;
+      const tous: AnapathRequest[] = response.data;
+      const data = tous.filter((r) => STATUTS_RESULTAT_RENDU.includes(r.statut));
+      setTousExamens(tous);
       setRequests(data);
       setFilteredRequests(data);
       calculateStatistics(data);
@@ -312,7 +318,7 @@ export default function ReportsPage() {
   ];
 
   // ===== Rapport hebdomadaire du service (modèle CHU) : 2 tableaux =====
-  const majorRangeRequests = requests.filter((r) => {
+  const majorRangeRequests = tousExamens.filter((r) => {
     if (!majorStart || !majorEnd) return false;
     const d = new Date(r.createdAt);
     const s = new Date(majorStart);
@@ -503,14 +509,10 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
             <div className="bg-white p-5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9]">
               <div className="flex justify-between items-start mb-2"><span className="material-symbols-outlined text-primary text-2xl">analytics</span><span className={`text-xs font-bold px-2 py-0.5 rounded-full ${weekChangeBadgeClass}`}>{weekChangeBadgeText}</span></div>
-              <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Total examens</p><p className="text-3xl font-extrabold text-primary">{stats.total}</p>
-            </div>
-            <div className="bg-white p-5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9]">
-              <div className="flex justify-between items-start mb-2"><span className="material-symbols-outlined text-tertiary text-2xl">speed</span><span className="text-xs font-bold text-tertiary bg-tertiary/10 px-2 py-0.5 rounded-full">TRES URGENT</span></div>
-              <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">En attente</p><p className="text-3xl font-extrabold text-tertiary">{Object.entries(stats.byStatus).filter(([s]) => PENDING_STATUSES.includes(s)).reduce((sum, [, c]) => sum + c, 0)}</p>
+              <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Résultats rendus</p><p className="text-3xl font-extrabold text-primary">{stats.total}</p>
             </div>
             <div className="bg-white p-5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9]">
               <span className="material-symbols-outlined text-primary text-2xl mb-2">schedule</span>
@@ -519,10 +521,6 @@ export default function ReportsPage() {
             <div className="bg-white p-5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9]">
               <span className="material-symbols-outlined text-primary text-2xl mb-2">verified</span>
               <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Validés</p><p className="text-3xl font-extrabold text-primary">{stats.byStatus['VALIDE'] || 0}</p>
-            </div>
-            <div className="bg-white p-5 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9]">
-              <span className="material-symbols-outlined text-red-600 text-2xl mb-2">block</span>
-              <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Demandes refusées</p><p className="text-3xl font-extrabold text-red-600">{refusedCount}</p>
             </div>
           </div>
 
