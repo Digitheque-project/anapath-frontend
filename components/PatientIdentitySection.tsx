@@ -26,6 +26,20 @@ export interface PriseEnChargeInfo {
   contactEmail?: string | null;
 }
 
+function agePatient(patient: PatientInfo | null): string {
+  const naissance = patient?.dateNaissance ? new Date(patient.dateNaissance) : null;
+  if (naissance && !Number.isNaN(naissance.getTime())) {
+    const n = new Date();
+    let mois = (n.getFullYear() - naissance.getFullYear()) * 12 + (n.getMonth() - naissance.getMonth());
+    if (n.getDate() < naissance.getDate()) mois--;
+    if (mois < 0) return '—';
+    if (mois < 12) return `${mois} mois`;
+    const ans = Math.floor(mois / 12);
+    return `${ans} an${ans > 1 ? 's' : ''}`;
+  }
+  return patient?.age ? `${patient.age} an${patient.age > 1 ? 's' : ''}` : '—';
+}
+
 interface PatientIdentitySectionProps {
   examen: {
     patientId: string;
@@ -102,9 +116,9 @@ export default function PatientIdentitySection({
   const nomComplet = patient?.nomComplet
     || patient?.nom
     || '—';
-  const ageDisplay = patient?.age !== null && patient?.age !== undefined
-    ? `${patient.age} ans`
-    : '—';
+  // L'âge se calcule depuis la date de naissance (le champ « age » transmis
+  // vaut souvent 0 par défaut — « 0 ans » vu au CHU le 19/12/2026).
+  const ageDisplay = agePatient(patient);
   const sexeDisplay = patient?.sexe === 'MALE' ? 'Masculin'
     : patient?.sexe === 'FEMALE' ? 'Féminin' : '—';
   const dateNaissance = patient?.dateNaissance

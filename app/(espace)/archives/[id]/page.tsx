@@ -11,6 +11,8 @@ import { formatDateLong, formatDateTime } from '@/lib/dateFormat';
 import { getPatientForExamen, API_BASE } from '@/lib/api';
 import { getTypeLabel } from '@/lib/generatePDF';
 import { statusLabel, statusColors, prescripteurLabel } from '@/lib/statusLabels';
+import { useAuth } from '@/components/AuthProvider';
+import { isPathologisteUser } from '@/lib/roles';
 import { getClinicalNotes, getSuspicion, getTreatmentType } from '@/lib/prescriptionFields';
 
 interface AnapathRequest {
@@ -62,6 +64,42 @@ export default function ArchiveDetailPage() {
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [patientLoading, setPatientLoading] = useState(true);
+  // Correction du compte rendu validé par le pathologiste (19/12/2026) : la
+  // version corrigée remplace l'ancienne, qui n'est pas conservée.
+  const { hasPermission, user } = useAuth();
+  const peutCorriger = hasPermission('anapath:validate') || isPathologisteUser(user);
+  const [edition, setEdition] = useState(false);
+  const [brouillonDetails, setBrouillonDetails] = useState('');
+  const [brouillonConclusion, setBrouillonConclusion] = useState('');
+  const [enregistrement, setEnregistrement] = useState(false);
+  const [erreurEdition, setErreurEdition] = useState('');
+
+  const ouvrirEdition = () => {
+    if (!request) return;
+    setBrouillonDetails(request.resultat?.details ?? request.resultatDetails ?? '');
+    setBrouillonConclusion(request.resultat?.conclusion ?? request.resultatConclusion ?? '');
+    setErreurEdition('');
+    setEdition(true);
+  };
+
+  const enregistrerCorrection = async () => {
+    if (!request) return;
+    setEnregistrement(true);
+    setErreurEdition('');
+    try {
+      await axios.patch(`${API_BASE}/anapath/${request.id}/resultat`, {
+        resultatDetails: brouillonDetails,
+        resultatConclusion: brouillonConclusion,
+      });
+      const response = await axios.get(`${API_BASE}/anapath/${request.id}`);
+      setRequest(response.data);
+      setEdition(false);
+    } catch {
+      setErreurEdition("La correction n'a pas pu être enregistrée. Réessayez.");
+    } finally {
+      setEnregistrement(false);
+    }
+  };
 
   useEffect(() => {
     async function loadExamen() {
@@ -218,7 +256,52 @@ export default function ArchiveDetailPage() {
           </div>
 
           <div className="bg-white p-6 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] border border-[#F1F5F9] mb-6">
-            <h4 className="font-bold text-primary mb-3">🔬 Compte-rendu d'analyse</h4>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h4 className="font-bold text-primary">🔬 Compte-rendu d'analyse</h4>
+              {peutCorriger && !edition && request.statut !== 'ANNULEE' && (
+                <button
+                  type="button"
+                  onClick={ouvrirEdition}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#006A8C]/30 text-[#006A8C] text-xs font-semibold hover:bg-[#F0F7FF]"
+                >
+                  <span className="material-symbols-outlined text-base">edit</span>
+                  Modifier le compte rendu
+                </button>
+              )}
+            </div>
+            {edition ? (
+              <div className="space-y-4">
+                <textarea
+                  value={brouillonDetails}
+                  onChange={(e) => setBrouillonDetails(e.target.value)}
+                  rows={12}
+                  className="w-full p-3 border rounded-lg border-outline-variant focus:border-primary focus:ring-2 focus:ring-[#006A8C]/20 outline-none text-sm"
+                />
+                <div>
+                  <label className="text-xs font-bold text-tertiary uppercase">Conclusion diagnostique</label>
+                  <textarea
+                    value={brouillonConclusion}
+                    onChange={(e) => setBrouillonConclusion(e.target.value)}
+                    rows={4}
+                    className="w-full mt-1 p-3 border rounded-lg border-outline-variant focus:border-primary focus:ring-2 focus:ring-[#006A8C]/20 outline-none text-sm font-semibold"
+                  />
+                </div>
+                {erreurEdition && <p className="text-sm text-red-600">{erreurEdition}</p>}
+                <div className="flex justify-end gap-2">
+                  <button type="button" disabled={enregistrement} onClick={() => setEdition(false)} className="px-5 py-2 rounded-full text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enregistrement || !brouillonDetails.trim()}
+                    onClick={enregistrerCorrection}
+                    className="px-5 py-2 rounded-full bg-[#006A8C] text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+                  >
+                    {enregistrement ? 'Enregistrement…' : 'Enregistrer la correction'}
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="space-y-4">
               <div className="w-full p-3 bg-[#f2f3fb] border border-outline-variant/30 rounded-lg text-sm whitespace-pre-wrap">
                 {request?.resultat?.details
@@ -234,6 +317,7 @@ export default function ArchiveDetailPage() {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* Étapes absentes de cette page jusqu'ici : examen au spéculum,

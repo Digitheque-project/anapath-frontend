@@ -5,7 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PatientAvatar from '@/components/PatientAvatar';
 import PrescriptionDetails from '@/components/PrescriptionDetails';
-import FloatingModal from '@/components/FloatingModal';
 import ExamenSpeculumForm from '@/components/ExamenSpeculumForm';
 import ExamenTechniqueForm from '@/components/ExamenTechniqueForm';
 import DiagnosticCytoponctionForm from '@/components/DiagnosticCytoponctionForm';
@@ -100,7 +99,6 @@ export default function WorklistDetailPage() {
   const [ippNumber, setIppNumber] = useState('');
   const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [noteText, setNoteText] = useState('');
-  const [showNoteModal, setShowNoteModal] = useState(false);
   const [patientHistorique, setPatientHistorique] = useState<HistoriqueEntry[]>([]);
 
   // FCV/Pap test : l'examen au spéculum doit être soumis avant de pouvoir
@@ -223,10 +221,6 @@ export default function WorklistDetailPage() {
     if (request) localStorage.setItem(`anapath_note_${request.id}`, text);
   };
 
-  // Fermeture du modal note : on oublie la transcription en direct en cours.
-  useEffect(() => {
-    if (!showNoteModal) setNoteInterim('');
-  }, [showNoteModal]);
 
   const handleImportNoteToResultat = () => {
     setResultData((prev) => ({
@@ -607,28 +601,60 @@ export default function WorklistDetailPage() {
                           Examen spéculum
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setShowNoteModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F0F7FF] text-[#006A8C] text-xs font-semibold hover:bg-[#E0EFFA] transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-base">
-                          {noteText.trim() ? 'sticky_note_2' : 'note_add'}
-                        </span>
-                        {noteText.trim() ? 'Voir la note' : 'Prendre une note'}
-                      </button>
-                      {noteText.trim() && (
-                        <button
-                          type="button"
-                          onClick={handleImportNoteToResultat}
-                          title="Copier le contenu de la note dans le champ Résultat"
-                          className="group inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 rounded-full border border-primary/30 bg-primary/5 text-primary text-xs font-semibold shadow-sm hover:bg-primary hover:text-white hover:border-primary hover:shadow-md active:scale-95 transition-all duration-150"
-                        >
-                          <span className="material-symbols-outlined text-base transition-transform group-hover:translate-y-0.5">content_paste_go</span>
-                          Importer la note
-                        </button>
-                      )}
                     </div>
+
+                    {/* Prise de note au-dessus du résultat, agrandie (demande du CHU, 19/12/2026). */}
+                    <section className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <p className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-sm">edit_note</span>
+                          Prise de note (brouillon)
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <VoiceRecorder
+                            hideTextArea
+                            statusIdleText="Dicter votre brouillon"
+                            onTranscriptChange={(data) => setNoteInterim(data.interim ?? '')}
+                            onRestart={() => {
+                              updateNoteText('');
+                              setNoteInterim('');
+                            }}
+                            onFinalTranscript={(text, meta) => {
+                              setNoteText((prev) => {
+                                const next = appendFinalSegment(prev, text, meta?.startsAfterPause ?? false);
+                                if (request) localStorage.setItem(`anapath_note_${request.id}`, next);
+                                return next;
+                              });
+                            }}
+                          />
+                          {noteText.trim() && canWrite && (
+                            <button
+                              type="button"
+                              onClick={handleImportNoteToResultat}
+                              title="Copier le contenu de la note dans le champ Résultat"
+                              className="group inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 rounded-full border border-primary/30 bg-white text-primary text-xs font-semibold shadow-sm hover:bg-primary hover:text-white hover:border-primary transition-all duration-150"
+                            >
+                              <span className="material-symbols-outlined text-base transition-transform group-hover:translate-y-0.5">content_paste_go</span>
+                              Importer la note
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <textarea
+                        value={withInterim(noteText, noteInterim)}
+                        onChange={(e) => {
+                          updateNoteText(e.target.value);
+                          setNoteInterim('');
+                        }}
+                        rows={10}
+                        placeholder="Écrivez ou dictez votre brouillon ici..."
+                        className="w-full p-3 border rounded-lg bg-white border-amber-200 focus:border-primary focus:ring-2 focus:ring-[#006A8C]/20 outline-none transition-all font-medium text-on-surface resize-y"
+                      />
+                      <p className="flex items-center gap-1 text-[11px] text-slate-500 mt-1.5">
+                        <span className="material-symbols-outlined text-xs">cloud_done</span>
+                        Enregistré automatiquement sur cet appareil
+                      </p>
+                    </section>
 
                     {String(request?.examenTechnique?.compteRendu ?? '').trim() && (
                       <section className="bg-blue-50 border border-blue-200 rounded-2xl p-4">
@@ -879,61 +905,6 @@ export default function WorklistDetailPage() {
         </div>
       </main>
 
-      {showNoteModal && (
-        <FloatingModal
-          open
-          onClose={() => setShowNoteModal(false)}
-          icon="edit_note"
-          title="Note (brouillon)"
-          maxWidthPx={576}
-          heightPct={0.85}
-          bodyClassName="p-4"
-          footer={
-            <div className="flex justify-end gap-2 p-4 border-t border-[#F1F5F9]">
-              <button
-                type="button"
-                onClick={() => setShowNoteModal(false)}
-                className="px-6 py-2 bg-primary text-white rounded-full font-semibold text-sm hover:opacity-90"
-              >
-                OK
-              </button>
-            </div>
-          }
-        >
-          <div className="flex justify-end mb-2">
-            <VoiceRecorder
-              hideTextArea
-              statusIdleText="Dicter votre brouillon"
-              onTranscriptChange={(data) => setNoteInterim(data.interim ?? '')}
-              onRestart={() => {
-                updateNoteText('');
-                setNoteInterim('');
-              }}
-              onFinalTranscript={(text, meta) => {
-                setNoteText((prev) => {
-                  const next = appendFinalSegment(prev, text, meta?.startsAfterPause ?? false);
-                  if (request) localStorage.setItem(`anapath_note_${request.id}`, next);
-                  return next;
-                });
-              }}
-            />
-          </div>
-          <textarea
-            value={withInterim(noteText, noteInterim)}
-            onChange={(e) => {
-              updateNoteText(e.target.value);
-              setNoteInterim('');
-            }}
-            rows={8}
-            placeholder="Écrivez ou dictez votre brouillon ici..."
-            className="w-full p-2 border rounded-lg bg-surface-container-low border-outline-variant focus:border-primary focus:ring-2 focus:ring-[#006A8C]/20 outline-none transition-all font-medium text-on-surface"
-          />
-          <p className="flex items-center gap-1 text-[11px] text-slate-400 mt-1.5">
-            <span className="material-symbols-outlined text-xs">cloud_done</span>
-            Enregistré automatiquement sur cet appareil
-          </p>
-        </FloatingModal>
-      )}
 
       {showSpeculum && request && isTechnicien && (
         <ExamenSpeculumForm

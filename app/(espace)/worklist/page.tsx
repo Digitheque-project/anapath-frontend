@@ -78,7 +78,13 @@ function patientDisplayName(req: { patientInfo?: { nomComplet?: string | null; n
 
 export default function WorklistPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  // Arrêt d'un examen (19/12/2026) : motif obligatoire, réservé à anapath:cancel.
+  const peutArreter = hasPermission('anapath:cancel');
+  const [arretRequest, setArretRequest] = useState<AnapathRequest | null>(null);
+  const [motifArret, setMotifArret] = useState('');
+  const [arretEnCours, setArretEnCours] = useState(false);
+  const [arretErreur, setArretErreur] = useState('');
   // Fil de travail accessible en lecture seule (Histotechnicien, Secrétaire).
   // La SAISIE du résultat d'examen est réservée à la SECRÉTAIRE et au
   // PATHOLOGISTE — le technicien prépare l'examen technique mais ne peut ni
@@ -197,7 +203,50 @@ export default function WorklistPage() {
     setDiagRequest(req);
   };
 
-  const renderActions = (req: AnapathRequest) => {
+  const confirmerArret = async () => {
+    if (!arretRequest || !motifArret.trim()) return;
+    setArretEnCours(true);
+    setArretErreur('');
+    try {
+      await axios.patch(`${API_BASE}/anapath/${arretRequest.id}`, {
+        statut: 'ANNULEE',
+        motifAnnulation: motifArret.trim(),
+      });
+      setArretRequest(null);
+      setMotifArret('');
+      fetchData(true);
+    } catch {
+      setArretErreur("L'arrêt n'a pas pu être enregistré. Réessayez.");
+    } finally {
+      setArretEnCours(false);
+    }
+  };
+
+  const boutonArreter = (req: AnapathRequest) =>
+    peutArreter ? (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setArretErreur('');
+          setMotifArret('');
+          setArretRequest(req);
+        }}
+        title="Arrêter l'examen (motif obligatoire)"
+        className="p-2 text-red-500 hover:text-red-700 transition-colors inline-block"
+      >
+        <span className="material-symbols-outlined text-base">block</span>
+      </button>
+    ) : null;
+
+  const renderActions = (req: AnapathRequest) => (
+    <span className="inline-flex items-center">
+      {renderActionPrincipale(req)}
+      {boutonArreter(req)}
+    </span>
+  );
+
+  const renderActionPrincipale = (req: AnapathRequest) => {
     // Cytoponction : diagnostic anticipé par le pathologiste avant l'examen technique.
     if (req.statut === 'EN_ATTENTE_DIAGNOSTIC') {
       return isPathologiste ? (
@@ -567,6 +616,46 @@ export default function WorklistPage() {
             await fetchData();
           }}
         />
+      )}
+      {arretRequest && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/40 p-4" onClick={() => !arretEnCours && setArretRequest(null)}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-[95vw] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-red-600 px-5 py-4 flex items-center gap-3">
+              <span className="material-symbols-outlined text-white text-2xl">block</span>
+              <h3 className="text-white font-bold text-base">Arrêter l&apos;examen</h3>
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-sm text-slate-600">
+                {patientDisplayName(arretRequest)} — {typeExamenLabel(arretRequest.typeExamen)}
+              </p>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                Motif de l&apos;arrêt <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={motifArret}
+                onChange={(e) => setMotifArret(e.target.value)}
+                rows={4}
+                autoFocus
+                placeholder="Expliquez pourquoi l'examen est arrêté…"
+                className="w-full p-3 border rounded-lg border-slate-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none text-sm"
+              />
+              {arretErreur && <p className="text-sm text-red-600">{arretErreur}</p>}
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">
+              <button type="button" disabled={arretEnCours} onClick={() => setArretRequest(null)} className="px-5 py-2 rounded-full text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                Retour
+              </button>
+              <button
+                type="button"
+                disabled={arretEnCours || !motifArret.trim()}
+                onClick={confirmerArret}
+                className="px-5 py-2 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+              >
+                {arretEnCours ? 'Arrêt…' : "Arrêter l'examen"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
