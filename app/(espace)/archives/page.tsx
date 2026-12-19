@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import UrgenceStatsCards from '@/components/UrgenceStatsCards';
 import LocalSearchBox from '@/components/LocalSearchBox';
 import FilterButton from '@/components/FilterButton';
@@ -16,6 +16,7 @@ import { typeExamenLabel, prescripteurLabel, TYPE_EXAMEN_LABELS } from '@/lib/st
 import FloatingModal from '@/components/FloatingModal';
 import EtapesExamen from '@/components/EtapesExamen';
 import { useMiseAJour } from '@/lib/tempsReel';
+import { dansIntervalle, regrouperParPatient } from '@/lib/regrouperParPatient';
 
 interface AnapathRequest {
   id: string;
@@ -62,6 +63,11 @@ export default function ArchivesPage() {
   const [exportingModal, setExportingModal] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [patientHistorique, setPatientHistorique] = useState<HistoriqueEntry[]>([]);
+  // Filtre par date (date de validation, sinon de création), appliqué aussitôt.
+  const [dateDebut, setDateDebut] = useState('');
+  const [dateFin, setDateFin] = useState('');
+  // Patients dont les archives plus anciennes sont dépliées.
+  const [ouverts, setOuverts] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetchData();
@@ -74,8 +80,23 @@ export default function ArchivesPage() {
     let filtered = requests;
     if (filterTypes.length > 0) filtered = filtered.filter((req) => filterTypes.includes(req.typeExamen));
     if (localQuery.trim()) filtered = filtered.filter((req) => matchesAnapathSearch(req, localQuery));
+    if (dateDebut || dateFin) filtered = filtered.filter((req) => dansIntervalle(req.validatedAt || req.createdAt, dateDebut, dateFin));
     setFilteredRequests(filterAndSortAnapathRequests(filtered, searchQuery));
-  }, [searchQuery, localQuery, filterTypes, requests]);
+  }, [searchQuery, localQuery, filterTypes, requests, dateDebut, dateFin]);
+
+  // Une seule archive par patient : ses examens regroupés, patients classés par
+  // la date de leur dernier examen archivé (le plus récent en haut).
+  const groupes = useMemo(
+    () => regrouperParPatient(filteredRequests, (r) => r.patientId, (r) => r.validatedAt || r.createdAt),
+    [filteredRequests],
+  );
+  const basculer = (cle: string) =>
+    setOuverts((prev) => {
+      const suivant = new Set(prev);
+      if (suivant.has(cle)) suivant.delete(cle);
+      else suivant.add(cle);
+      return suivant;
+    });
 
   useEffect(() => {
     if (!selectedRequest?.id) return;
@@ -187,6 +208,37 @@ export default function ArchivesPage() {
 
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <LocalSearchBox value={localQuery} onChange={setLocalQuery} placeholder="Rechercher dans les archives..." />
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#64748B]">
+              <label className="flex items-center gap-1.5">
+                Du
+                <input
+                  type="date"
+                  value={dateDebut}
+                  max={dateFin || undefined}
+                  onChange={(e) => setDateDebut(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#0F172A] text-xs"
+                />
+              </label>
+              <label className="flex items-center gap-1.5">
+                au
+                <input
+                  type="date"
+                  value={dateFin}
+                  min={dateDebut || undefined}
+                  onChange={(e) => setDateFin(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#0F172A] text-xs"
+                />
+              </label>
+              {(dateDebut || dateFin) && (
+                <button
+                  type="button"
+                  onClick={() => { setDateDebut(''); setDateFin(''); }}
+                  className="px-2 py-1 rounded-lg text-[#006A8C] hover:bg-[#006A8C]/10"
+                >
+                  Effacer
+                </button>
+              )}
+            </div>
             <FilterButton
               sections={[
                 {
@@ -216,46 +268,75 @@ export default function ArchivesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
-                  {filteredRequests.map((req) => (
-                    <tr
-                      key={req.id}
-                      onClick={() => setSelectedRequest(req)}
-                      className="hover:bg-[#006A8C]/5 transition-colors group cursor-pointer"
-                    >
-                      <td className="px-4 py-3.5 font-medium">{patientDisplayName(req)}</td>
-                      <td className="px-4 py-3.5">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getTypeBadge(req.typeExamen)}`}>
-                          {getTypeLabel(req.typeExamen)}
-                        </span>
-                        {prescripteurLabel(req.metadata) && (
-                          <span className="block mt-1 text-[10px] font-semibold text-slate-500">{prescripteurLabel(req.metadata)}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 max-w-xs truncate text-slate-600">{req.resultat?.conclusion || '-'}</td>
-                       <td className="px-4 py-3.5 text-slate-500 text-xs">{req.validatedByName || '-'}</td>
-                      <td className="px-4 py-3.5 text-slate-500 text-xs">
-                        {req.validatedAt ? (
-                          <>
-                            <div>{formatDateTime(req.validatedAt)}</div>
-                            <div className="text-[10px] text-slate-400">{formatRelativeTime(req.validatedAt)}</div>
-                          </>
-                        ) : '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => handleDownloadPDF(req, e)}
-                          disabled={downloadingId === req.id}
-                          title="Télécharger le PDF"
-                          className="p-2 text-slate-400 hover:text-primary transition-colors inline-block disabled:opacity-50"
-                        >
-                          <span className="material-symbols-outlined text-base">
-                            {downloadingId === req.id ? 'progress_activity' : 'download'}
+                  {groupes.map((g) => {
+                    const ouvert = ouverts.has(g.cle);
+                    const autres = g.elements.length - 1;
+                    const ligne = (req: AnapathRequest, principale: boolean) => (
+                      <tr
+                        key={req.id}
+                        onClick={() => setSelectedRequest(req)}
+                        className={`hover:bg-[#006A8C]/5 transition-colors group cursor-pointer ${principale ? '' : 'bg-[#F8FAFC]'}`}
+                      >
+                        <td className="px-4 py-3.5 font-medium">
+                          {principale ? (
+                            <div className="flex items-center gap-2">
+                              <span>{patientDisplayName(req)}</span>
+                              {autres > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); basculer(g.cle); }}
+                                  title={ouvert ? 'Masquer les examens précédents' : 'Voir les examens précédents'}
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#006A8C]/10 text-[#006A8C] text-[10px] font-bold hover:bg-[#006A8C]/20"
+                                >
+                                  {g.elements.length} examens
+                                  <span className="material-symbols-outlined text-sm">{ouvert ? 'expand_less' : 'expand_more'}</span>
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="pl-4 text-xs text-slate-400">↳ examen précédent</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getTypeBadge(req.typeExamen)}`}>
+                            {getTypeLabel(req.typeExamen)}
                           </span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                          {prescripteurLabel(req.metadata) && (
+                            <span className="block mt-1 text-[10px] font-semibold text-slate-500">{prescripteurLabel(req.metadata)}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 max-w-xs truncate text-slate-600">{req.resultat?.conclusion || '-'}</td>
+                        <td className="px-4 py-3.5 text-slate-500 text-xs">{req.validatedByName || '-'}</td>
+                        <td className="px-4 py-3.5 text-slate-500 text-xs">
+                          {req.validatedAt ? (
+                            <>
+                              <div>{formatDateTime(req.validatedAt)}</div>
+                              <div className="text-[10px] text-slate-400">{formatRelativeTime(req.validatedAt)}</div>
+                            </>
+                          ) : '-'}
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          <button
+                            type="button"
+                            onClick={(e) => handleDownloadPDF(req, e)}
+                            disabled={downloadingId === req.id}
+                            title="Télécharger le PDF"
+                            className="p-2 text-slate-400 hover:text-primary transition-colors inline-block disabled:opacity-50"
+                          >
+                            <span className="material-symbols-outlined text-base">
+                              {downloadingId === req.id ? 'progress_activity' : 'download'}
+                            </span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                    return (
+                      <Fragment key={g.cle}>
+                        {ligne(g.derniere, true)}
+                        {ouvert && g.elements.slice(1).map((req) => ligne(req, false))}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
               {filteredRequests.length === 0 && (
