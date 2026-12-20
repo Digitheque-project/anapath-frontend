@@ -1,3 +1,4 @@
+import { jouerSonNotificationCommun } from './son-notification';
 // Sons de notification — générés via Web Audio API.
 // Conçus pour être distincts ET agréables : ondes sinusoïdales / triangulaires,
 // intervalles musicaux (accords majeurs), enveloppes douces (attaque courte,
@@ -68,14 +69,9 @@ function playSequence(notes: Note[], masterVol = 0.8): void {
 }
 
 /** Urgence NORMALE — double carillon doux, style « ding-dong » discret. */
+// Sonnerie commune du CHU (20/12/2026) pour les notifications normales.
 function playNormale(): void {
-  playSequence(
-    [
-      { freq: 659.25, start: 0, dur: 0.55, type: 'sine', vol: 0.38 },
-      { freq: 880.0, start: 0.22, dur: 0.8, type: 'sine', vol: 0.42 },
-    ],
-    0.8,
-  );
+  jouerSonNotificationCommun();
 }
 
 /** Urgence URGENTE — arpège ascendant en tierces (do-mi-sol), alerte claire mais mélodique. */
@@ -114,15 +110,7 @@ function playStat(): void {
 
 /** Notification de rapport — carillon ascendant en accords (do-mi-sol-do), « ta-da » valorisant. */
 export function playReportSound(): void {
-  playSequence(
-    [
-      { freq: 523.25, start: 0, dur: 0.5, type: 'sine', vol: 0.42 },
-      { freq: 659.25, start: 0.15, dur: 0.5, type: 'sine', vol: 0.42 },
-      { freq: 783.99, start: 0.3, dur: 0.5, type: 'sine', vol: 0.42 },
-      { freq: 1046.5, start: 0.45, dur: 0.95, type: 'sine', vol: 0.48 },
-    ],
-    0.85,
-  );
+  jouerSonNotificationCommun();
 }
 
 /**
@@ -166,10 +154,7 @@ export function stopExtemporaneAlarm(): void {
  * d'un examen dont l'urgence est normale.
  */
 export function playGenericSound(): void {
-  playSequence(
-    [{ freq: 523.25, start: 0, dur: 0.35, type: 'sine', vol: 0.3 }],
-    0.8,
-  );
+  jouerSonNotificationCommun();
 }
 
 /** Joue le son correspondant au niveau d'urgence (NORMALE / URGENTE / STAT). */
