@@ -21,6 +21,7 @@ import { formatDateTime, formatRelativeTime } from '@/lib/dateFormat';
 import { statusLabel, statusColors, typeExamenLabel, prescripteurLabel, TYPE_EXAMEN_LABELS } from '@/lib/statusLabels';
 import { siteOf } from '@/lib/prescriptionContent';
 import FloatingModal from '@/components/FloatingModal';
+import { BoutonsRetourAnapath } from '@/components/RetoursAnapath';
 import { isTechnicienUser, isSecretaireUser, isPathologisteUser } from '@/lib/roles';
 import { useMiseAJour } from '@/lib/tempsReel';
 
@@ -546,13 +547,19 @@ export default function WorklistPage() {
               <div className="flex flex-col items-center gap-2 mt-6">
                 {selectedRequest.statut === 'EN_ATTENTE_DIAGNOSTIC' ? (
                   isPathologiste ? (
-                    <button
-                      onClick={() => openDiagnosticCytoponction(selectedRequest)}
-                      className="px-8 py-3 bg-[#006A8C] text-white font-bold rounded-xl shadow-sm hover:bg-[#005a76] transition-colors flex items-center gap-2"
-                    >
-                      <span className="material-symbols-outlined">biotech</span>
-                      Remplir le diagnostic
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <BoutonsRetourAnapath
+                        requestId={selectedRequest.id}
+                        onFait={() => { setSelectedRequest(null); fetchData(true); }}
+                      />
+                      <button
+                        onClick={() => openDiagnosticCytoponction(selectedRequest)}
+                        className="px-8 py-3 bg-[#006A8C] text-white font-bold rounded-xl shadow-sm hover:bg-[#005a76] transition-colors flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined">biotech</span>
+                        Remplir le diagnostic
+                      </button>
+                    </div>
                   ) : (
                     <p className="text-xs text-slate-400">Consultation en lecture seule</p>
                   )

@@ -664,13 +664,17 @@ export default function WorklistDetailPage() {
               {isDiagnosticPhase ? (
                 <div className="flex flex-col items-center gap-2 mt-8">
                   {isPathologisteUser(user) ? (
-                    <button
-                      onClick={() => setShowDiag(true)}
-                      className="px-8 py-3 bg-[#006A8C] text-white font-bold rounded-xl shadow-sm hover:bg-[#005a76] transition-colors flex items-center gap-2"
-                    >
-                      <span className="material-symbols-outlined">biotech</span>
-                      Remplir le diagnostic
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      {/* Recoupe / reprélèvement aussi à l'étape du diagnostic (20/12/2026). */}
+                      <BoutonsRetourAnapath requestId={request.id} onFait={() => router.push('/worklist')} />
+                      <button
+                        onClick={() => setShowDiag(true)}
+                        className="px-8 py-3 bg-[#006A8C] text-white font-bold rounded-xl shadow-sm hover:bg-[#005a76] transition-colors flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined">biotech</span>
+                        Remplir le diagnostic
+                      </button>
+                    </div>
                   ) : (
                     <p className="text-xs text-slate-400">
                       En attente du diagnostic (réservé au pathologiste)
