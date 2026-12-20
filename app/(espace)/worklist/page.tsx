@@ -39,6 +39,7 @@ interface AnapathRequest {
   patientInfo?: PatientInfo | null;
   examenSpeculum?: Record<string, unknown> | null;
   examenTechnique?: Record<string, unknown> | null;
+  examenMacroscopique?: Record<string, unknown> | null;
   diagnosticCytoponction?: {
     sitePreleve?: string;
     organe?: string;
@@ -79,8 +80,9 @@ function patientDisplayName(req: { patientInfo?: { nomComplet?: string | null; n
 export default function WorklistPage() {
   const router = useRouter();
   const { user, hasPermission } = useAuth();
-  // Arrêt d'un examen (19/12/2026) : motif obligatoire, réservé à anapath:cancel.
-  const peutArreter = hasPermission('anapath:cancel');
+  // Arrêt d'un examen (19/12/2026) : motif obligatoire ; permission
+  // anapath:cancel, ou Major / Technicien (CHU, 20/12/2026).
+  const peutArreter = hasPermission('anapath:cancel') || /major|technicien/i.test(user?.roleName ?? '');
   const [arretRequest, setArretRequest] = useState<AnapathRequest | null>(null);
   const [motifArret, setMotifArret] = useState('');
   const [arretEnCours, setArretEnCours] = useState(false);
@@ -111,6 +113,8 @@ export default function WorklistPage() {
   const [modalPatientLoading, setModalPatientLoading] = useState(false);
   const [speculumRequest, setSpeculumRequest] = useState<AnapathRequest | null>(null);
   const [techRequest, setTechRequest] = useState<AnapathRequest | null>(null);
+  // Examen macroscopique (avant l'examen technique, tous les examens).
+  const [macroRequest, setMacroRequest] = useState<AnapathRequest | null>(null);
   const [diagRequest, setDiagRequest] = useState<AnapathRequest | null>(null);
   // Le pathologiste a deux onglets : « Commencer l'examen » (défaut) et
   // « Examen technique » (identique au fil de travail du technicien).
@@ -196,6 +200,12 @@ export default function WorklistPage() {
   const openExamenTechnique = (req: AnapathRequest) => {
     setSelectedRequest(null);
     setTechRequest(req);
+  };
+
+  const macroFait = (req: AnapathRequest) => Boolean(req.examenMacroscopique);
+  const openMacro = (req: AnapathRequest) => {
+    setSelectedRequest(null);
+    setMacroRequest(req);
   };
 
   const openDiagnosticCytoponction = (req: AnapathRequest) => {
@@ -303,6 +313,22 @@ export default function WorklistPage() {
         <span className="inline-block px-2 py-1 rounded text-[10px] italic text-slate-400">
           En attente du spéculum
         </span>
+      );
+    }
+    if (!macroFait(req)) {
+      return (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openMacro(req);
+          }}
+          title="Examen macroscopique (avant l'examen technique)"
+          className="px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold hover:bg-amber-100 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <span className="material-symbols-outlined text-xs">zoom_in</span>
+          Examen macroscopique
+        </button>
       );
     }
     return (
@@ -558,6 +584,14 @@ export default function WorklistPage() {
                           En attente de l'examen au spéculum (réservé au technicien)
                         </p>
                       )
+                    ) : !macroFait(selectedRequest) ? (
+                      <button
+                        onClick={() => openMacro(selectedRequest)}
+                        className="px-8 py-3 bg-amber-600 text-white font-bold rounded-xl shadow-sm hover:bg-amber-700 transition-colors flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined">zoom_in</span>
+                        Examen macroscopique
+                      </button>
                     ) : (
                       <button
                         onClick={() => openExamenTechnique(selectedRequest)}
@@ -596,9 +630,27 @@ export default function WorklistPage() {
           initialData={techRequest.examenTechnique}
           examenSpeculum={techRequest.examenSpeculum}
           diagnosticCytoponction={techRequest.diagnosticCytoponction}
+          examenMacroscopique={techRequest.examenMacroscopique}
           onClose={() => setTechRequest(null)}
           onSaved={async () => {
             setTechRequest(null);
+            await fetchData();
+          }}
+        />
+      )}
+
+      {macroRequest && (
+        <ExamenTechniqueForm
+          etape="macroscopique"
+          requestId={macroRequest.id}
+          anapathId={macroRequest.anapathId}
+          patientName={patientDisplayName(macroRequest)}
+          initialData={macroRequest.examenMacroscopique}
+          examenSpeculum={macroRequest.examenSpeculum}
+          diagnosticCytoponction={macroRequest.diagnosticCytoponction}
+          onClose={() => setMacroRequest(null)}
+          onSaved={async () => {
+            setMacroRequest(null);
             await fetchData();
           }}
         />

@@ -13,7 +13,7 @@ import { formatDateTime } from '@/lib/dateFormat';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Libre = Record<string, any>;
 
-export type EtapeCle = 'prescription' | 'prelevement' | 'speculum' | 'technique' | 'diagnostic' | 'resultat' | 'validation' | 'annulation';
+export type EtapeCle = 'prescription' | 'prelevement' | 'speculum' | 'macroscopique' | 'technique' | 'diagnostic' | 'resultat' | 'validation' | 'annulation';
 
 const texte = (v: unknown): string => {
   if (v === null || v === undefined) return '';
@@ -78,6 +78,7 @@ export default function EtapesExamen({ request, masquer = [] }: { request: Libre
   const clin: Libre = p.clinicalData ?? {};
   const spe: Libre | null = request.examenSpeculum ?? null;
   const tech: Libre | null = request.examenTechnique ?? null;
+  const macro: Libre | null = (request as { examenMacroscopique?: Libre | null }).examenMacroscopique ?? null;
   const diag: Libre | null = request.diagnosticCytoponction ?? null;
   const conclusion = request.resultat?.conclusion ?? request.resultatConclusion;
   const details = request.resultat?.details ?? request.resultatDetails;
@@ -132,6 +133,14 @@ export default function EtapesExamen({ request, masquer = [] }: { request: Libre
             ['Prescripteur', spe.prescripteurSignature],
           ]}
         />
+      </Etape>
+    ));
+  }
+
+  if (macro) {
+    ajouter('macroscopique', (n) => (
+      <Etape key='macroscopique' numero={n} titre='Examen macroscopique — compte rendu' icone='zoom_in' auteur={macro.validatedByName} quand={macro.validatedAt}>
+        <Champs items={[['Compte rendu macroscopique', macro.compteRendu]]} />
       </Etape>
     ));
   }

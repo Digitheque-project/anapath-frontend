@@ -21,6 +21,13 @@ import { statusLabel, statusColors, typeExamenLabel, prescripteurLabel } from '@
 import { getUrgenceLevel } from '@/lib/urgencySort';
 import { isSecretaireUser, isTechnicienUser, isPathologisteUser } from '@/lib/roles';
 import { useMiseAJour } from '@/lib/tempsReel';
+import {
+  BoutonsRetourAnapath,
+  HistoriqueAnapath,
+  estMedecinAnapath,
+  peutRelireAnapath,
+  type EntreeHistorique,
+} from '@/components/RetoursAnapath';
 
 interface AnapathRequest {
   id: string;
@@ -41,6 +48,8 @@ interface AnapathRequest {
   patientInfo?: PatientInfo | null;
   examenSpeculum?: Record<string, unknown> | null;
   examenTechnique?: Record<string, unknown> | null;
+  examenMacroscopique?: Record<string, unknown> | null;
+  historique?: EntreeHistorique[] | null;
   diagnosticCytoponction?: {
     sitePreleve?: string;
     organe?: string;
@@ -85,6 +94,16 @@ export default function WorklistDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [showSpeculum, setShowSpeculum] = useState(false);
   const [showTech, setShowTech] = useState(false);
+  const [showMacro, setShowMacro] = useState(false);
+  // Relecture (archive → ?relecture=1) : nouvelle version du compte rendu.
+  const [modeRelecture, setModeRelecture] = useState(false);
+  const [relecture, setRelecture] = useState({ details: '', conclusion: '' });
+  const [relectureEnCours, setRelectureEnCours] = useState(false);
+  const estMedecin = estMedecinAnapath(user);
+  const peutRelire = peutRelireAnapath(user);
+  useEffect(() => {
+    setModeRelecture(new URLSearchParams(window.location.search).get('relecture') === '1');
+  }, []);
   const [showDiag, setShowDiag] = useState(false);
   // Détail de la prescription masqué par défaut ; le technicien/pathologiste
   // peut l'afficher si besoin en cliquant sur le bouton dédié.
@@ -130,6 +149,10 @@ export default function WorklistDetailPage() {
       const response = await axios.get(`${API_BASE}/anapath/${id}`);
       setRequest(response.data);
       populateFields(response.data);
+      setRelecture({
+        details: response.data?.resultat?.details ?? response.data?.resultatDetails ?? '',
+        conclusion: response.data?.resultat?.conclusion ?? response.data?.resultatConclusion ?? '',
+      });
     } catch (error) {
       console.error('Erreur:', error);
     }
@@ -419,6 +442,27 @@ export default function WorklistDetailPage() {
   const isTechnicalPhase = request.statut === 'EN_COURS';
   const isFcvPap = request?.typeExamen === 'FCV_PAP';
   const speculumDone = Boolean(request?.examenSpeculum);
+  const macroDone = Boolean(request?.examenMacroscopique);
+  const relectureVisible = modeRelecture && !isWorkflowVisible && peutRelire;
+
+  const enregistrerRelecture = async () => {
+    if (!request) return;
+    if (!relecture.details.trim() && !relecture.conclusion.trim()) return;
+    setRelectureEnCours(true);
+    try {
+      await axios.post(`${API_BASE}/anapath/${request.id}/relecture`, {
+        resultatDetails: relecture.details.trim(),
+        resultatConclusion: relecture.conclusion.trim(),
+      });
+      toast.success('Nouvelle version du compte rendu enregistrée');
+      router.push(`/archives/${request.id}`);
+    } catch (e) {
+      const m = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+      toast.error(typeof m === 'string' && m ? m : "La relecture n'a pas pu être enregistrée");
+    } finally {
+      setRelectureEnCours(false);
+    }
+  };
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] bg-transparent text-[#0F172A]">
@@ -515,6 +559,74 @@ export default function WorklistDetailPage() {
               />
             )}
           </div>
+
+          <HistoriqueAnapath historique={request.historique} />
+
+          {relectureVisible && (
+            <section className="mb-6 space-y-4 rounded-2xl border border-violet-200 bg-white p-4 shadow-sm">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-900">
+                <span className="material-symbols-outlined text-sm">rate_review</span>
+                Relecture — nouvelle version du compte rendu
+              </p>
+              <p className="rounded-lg bg-violet-50 p-2.5 text-xs text-violet-900">
+                Le compte rendu validé n&apos;est ni modifié ni effacé : il reste dans le parcours de l&apos;examen. Ce que
+                vous écrivez ici devient une deuxième version.
+              </p>
+              {String(request.examenMacroscopique?.compteRendu ?? '').trim() && (
+                <div className="rounded-lg bg-amber-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">Examen macroscopique</p>
+                  <p className="whitespace-pre-wrap text-sm text-slate-700">{String(request.examenMacroscopique?.compteRendu)}</p>
+                </div>
+              )}
+              {String(request.examenTechnique?.compteRendu ?? '').trim() && (
+                <div className="rounded-lg bg-blue-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-blue-800">Examen technique</p>
+                  <p className="whitespace-pre-wrap text-sm text-slate-700">{String(request.examenTechnique?.compteRendu)}</p>
+                </div>
+              )}
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Résultat</p>
+                  <VoiceRecorder
+                    hideTextArea
+                    statusIdleText="Dicter"
+                    onTranscriptChange={() => {}}
+                    onRestart={() => setRelecture((r) => ({ ...r, details: '' }))}
+                    onFinalTranscript={(text, meta) =>
+                      setRelecture((r) => ({ ...r, details: appendFinalSegment(r.details, text, meta?.startsAfterPause ?? false) }))
+                    }
+                  />
+                </div>
+                <textarea
+                  value={relecture.details}
+                  onChange={(e) => setRelecture({ ...relecture, details: e.target.value })}
+                  rows={10}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-2 text-sm outline-none focus:ring-2 focus:ring-[#006A8C]/20"
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">Conclusion</p>
+                <textarea
+                  value={relecture.conclusion}
+                  onChange={(e) => setRelecture({ ...relecture, conclusion: e.target.value })}
+                  rows={4}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-2 text-sm outline-none focus:ring-2 focus:ring-[#006A8C]/20"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 border-t border-outline-variant pt-4">
+                {estMedecin && <BoutonsRetourAnapath requestId={request.id} onFait={() => router.push('/worklist')} />}
+                <button
+                  type="button"
+                  onClick={enregistrerRelecture}
+                  disabled={relectureEnCours || (!relecture.details.trim() && !relecture.conclusion.trim())}
+                  className="flex items-center gap-2 rounded-full bg-violet-700 px-5 h-10 text-sm font-bold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                >
+                  <span className="material-symbols-outlined text-[18px]">save</span>
+                  {relectureEnCours ? 'Enregistrement…' : 'Enregistrer la nouvelle version'}
+                </button>
+              </div>
+            </section>
+          )}
 
           {isWorkflowVisible && (
             <>
@@ -656,6 +768,18 @@ export default function WorklistDetailPage() {
                       </p>
                     </section>
 
+                    {String(request?.examenMacroscopique?.compteRendu ?? '').trim() && (
+                      <section className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                        <p className="text-xs font-bold text-amber-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-sm">zoom_in</span>
+                          Compte rendu de l&apos;examen macroscopique
+                        </p>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                          {String(request.examenMacroscopique?.compteRendu ?? '')}
+                        </p>
+                      </section>
+                    )}
+
                     {String(request?.examenTechnique?.compteRendu ?? '').trim() && (
                       <section className="bg-blue-50 border border-blue-200 rounded-2xl p-4">
                         <p className="text-xs font-bold text-blue-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -786,6 +910,14 @@ export default function WorklistDetailPage() {
                         En attente de l'examen au spéculum (réservé au technicien)
                       </p>
                     )
+                  ) : !macroDone ? (
+                    <button
+                      onClick={() => setShowMacro(true)}
+                      className="px-8 py-3 bg-amber-600 text-white font-bold rounded-xl shadow-sm hover:bg-amber-700 transition-colors flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined">zoom_in</span>
+                      Examen macroscopique
+                    </button>
                   ) : (
                     <button
                       onClick={() => setShowTech(true)}
@@ -861,6 +993,9 @@ export default function WorklistDetailPage() {
                 >
                   Exporter PDF
                 </button>
+                {estMedecin && ['EN_ATTENTE_PATHOLOGUE', 'EN_ATTENTE_VALIDATION'].includes(request.statut) && (
+                  <BoutonsRetourAnapath requestId={request.id} onFait={() => router.push('/worklist')} />
+                )}
                 {canSign && (
                   <button
                     onClick={handleValidate}
@@ -929,9 +1064,27 @@ export default function WorklistDetailPage() {
           initialData={request.examenTechnique}
           examenSpeculum={request.examenSpeculum}
           diagnosticCytoponction={request.diagnosticCytoponction}
+          examenMacroscopique={request.examenMacroscopique}
           onClose={() => setShowTech(false)}
           onSaved={async () => {
             setShowTech(false);
+            await loadExamen();
+          }}
+        />
+      )}
+
+      {showMacro && request && (
+        <ExamenTechniqueForm
+          etape="macroscopique"
+          requestId={request.id}
+          anapathId={request.anapathId}
+          patientName={patient?.nomComplet || patient?.nom || request.patientId}
+          initialData={request.examenMacroscopique}
+          examenSpeculum={request.examenSpeculum}
+          diagnosticCytoponction={request.diagnosticCytoponction}
+          onClose={() => setShowMacro(false)}
+          onSaved={async () => {
+            setShowMacro(false);
             await loadExamen();
           }}
         />

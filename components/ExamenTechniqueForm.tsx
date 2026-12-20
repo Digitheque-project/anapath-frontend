@@ -21,6 +21,10 @@ interface ExamenTechniqueFormProps {
   /** Étape faite avant l'examen technique (spéculum du FCV, diagnostic de cytoponction) : rappelée en lecture seule. */
   examenSpeculum?: Record<string, any> | null;
   diagnosticCytoponction?: Record<string, any> | null;
+  /** Examen macroscopique (avant) ou examen technique (après). */
+  etape?: 'macroscopique' | 'technique';
+  /** Examen macroscopique déjà validé, rappelé à l'examen technique. */
+  examenMacroscopique?: Record<string, any> | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -32,11 +36,24 @@ export default function ExamenTechniqueForm({
   initialData,
   examenSpeculum,
   diagnosticCytoponction,
+  etape = 'technique',
+  examenMacroscopique,
   onClose,
   onSaved,
 }: ExamenTechniqueFormProps) {
+  const macro = etape === 'macroscopique';
+  const nomEtape = macro ? 'examen macroscopique' : 'examen technique';
+  const NomEtape = macro ? 'Examen macroscopique' : 'Examen technique';
   // Ce qui a été saisi à l'étape précédente, utile au technicien pour rédiger son compte rendu.
-  const etapePrecedente: { titre: string; champs: [string, string | undefined][] } | null = examenSpeculum
+  const etapePrecedente: { titre: string; champs: [string, string | undefined][] } | null = !macro && examenMacroscopique
+    ? {
+        titre: 'Examen macroscopique (étape précédente)',
+        champs: [
+          ['Compte rendu', examenMacroscopique.compteRendu],
+          ['Validé par', examenMacroscopique.validatedByName],
+        ],
+      }
+    : examenSpeculum
     ? {
         titre: 'Examen au spéculum (étape précédente)',
         champs: [
@@ -76,13 +93,14 @@ export default function ExamenTechniqueForm({
     if (!isValid || alreadyValidated) return;
     setSaving(true);
     try {
-      await axios.patch(`${API_BASE}/anapath/${requestId}/examen-technique`, {
+      await axios.patch(`${API_BASE}/anapath/${requestId}/${macro ? 'examen-macroscopique' : 'examen-technique'}`, {
         compteRendu: compteRendu.trim(),
       });
       onSaved();
     } catch (error) {
-      console.error('Erreur validation examen technique:', error);
-      alert("Erreur lors de la validation de l'examen technique");
+      console.error(`Erreur validation ${nomEtape}:`, error);
+      const m = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+      alert(typeof m === 'string' && m ? m : `Erreur lors de la validation de l'${nomEtape}`);
     } finally {
       setSaving(false);
     }
@@ -93,14 +111,16 @@ export default function ExamenTechniqueForm({
       open
       onClose={onClose}
       icon="science"
-      title="Examen technique"
+      title={NomEtape}
       maxWidthPx={672}
       bodyClassName="p-4 space-y-4"
     >
       <div>
           <p className="text-xs text-on-surface-variant bg-primary/5 border border-primary/10 rounded-lg p-2.5">
-            {anapathId ? `${anapathId} — ` : ''}{patientName || 'Patient'} — compte rendu de l&apos;examen technique. La
-            validation clôt le travail du technicien et notifie le pathologiste.
+            {anapathId ? `${anapathId} — ` : ''}{patientName || 'Patient'} — compte rendu de l&apos;{nomEtape}.{' '}
+            {macro
+              ? "La validation ouvre l'examen technique."
+              : 'La validation clôt le travail du technicien et notifie le pathologiste.'}
           </p>
 
           {etapePrecedente && (
@@ -119,7 +139,7 @@ export default function ExamenTechniqueForm({
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-              Compte rendu d&apos;examen technique <span className="text-red-500">*</span>
+              Compte rendu d&apos;{nomEtape} <span className="text-red-500">*</span>
             </label>
             {!alreadyValidated && (
               <div className="flex justify-end">
@@ -144,7 +164,7 @@ export default function ExamenTechniqueForm({
                 setInterim('');
               }}
               readOnly={alreadyValidated}
-              placeholder="Techniques réalisées, qualité du matériel, macro/micro... (champ libre)"
+              placeholder={macro ? 'Aspect, dimensions, poids, couleur, consistance, prélèvements effectués... (champ libre)' : 'Techniques réalisées, qualité du matériel, macro/micro... (champ libre)'}
               rows={8}
               className="w-full p-3 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface resize-none focus:ring-2 focus:ring-primary/20 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
             />
@@ -153,7 +173,7 @@ export default function ExamenTechniqueForm({
           {alreadyValidated && (
             <p className="text-xs text-emerald-700 bg-green-50 border border-green-200 rounded-lg p-2.5 flex items-center gap-1.5">
               <span className="material-symbols-outlined text-sm">check_circle</span>
-              Examen technique déjà validé
+              {NomEtape} déjà validé
               {initialData?.validatedByName ? ` par ${initialData.validatedByName}` : ''}
               {initialData?.validatedAt
                 ? ` le ${new Date(initialData.validatedAt).toLocaleDateString('fr-FR')} à ${new Date(initialData.validatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
@@ -182,7 +202,7 @@ export default function ExamenTechniqueForm({
               <span className="material-symbols-outlined text-base">
                 {saving ? 'progress_activity' : 'check_circle'}
               </span>
-              {saving ? 'Validation...' : 'Valider l\'examen technique'}
+              {saving ? 'Validation...' : `Valider l'${nomEtape}`}
             </button>
           )}
         </div>
