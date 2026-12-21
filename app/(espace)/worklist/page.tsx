@@ -19,10 +19,11 @@ import { matchesAnapathSearch } from '@/lib/searchAnapath';
 import { sortByUrgencyThenArrival, getUrgenceLevel, type UrgenceLevel } from '@/lib/urgencySort';
 import { formatDateTime, formatRelativeTime } from '@/lib/dateFormat';
 import { statusLabel, statusColors, typeExamenLabel, prescripteurLabel, TYPE_EXAMEN_LABELS } from '@/lib/statusLabels';
+import { etapeLabel } from '@/lib/prochaineEtape';
 import { siteOf } from '@/lib/prescriptionContent';
 import FloatingModal from '@/components/FloatingModal';
 import { BoutonsRetourAnapath } from '@/components/RetoursAnapath';
-import { isTechnicienUser, isSecretaireUser, isPathologisteUser } from '@/lib/roles';
+import { peutSaisirResultat, isTechnicienUser, isSecretaireUser, isPathologisteUser } from '@/lib/roles';
 import { useMiseAJour } from '@/lib/tempsReel';
 
 interface AnapathRequest {
@@ -52,8 +53,10 @@ interface AnapathRequest {
 
 // Le fil de travail technique = les examens en phase d'examen technique
 // (acceptés par le technicien). La validation de l'examen technique bascule
-// en EN_ATTENTE_PATHOLOGUE : l'examen quitte le fil technicien.
+// en EN_ATTENTE_PATHOLOGUE.
 const TECHNICAL_STATUSES = ['EN_COURS'];
+// Fil du technicien : il saisit et valide aussi le résultat (21/12/2026).
+const TECHNICIEN_STATUSES = ['EN_COURS', 'EN_ATTENTE_PATHOLOGUE', 'EN_ATTENTE_VALIDATION'];
 // Fil de travail « Commencer l'examen » (pathologiste) : cytoponctions en
 // attente de diagnostic anticipé, examens techniques validés prêts pour
 // l'examen demandé — et résultats déjà saisis (autosave) encore en attente
@@ -89,10 +92,9 @@ export default function WorklistPage() {
   const [arretEnCours, setArretEnCours] = useState(false);
   const [arretErreur, setArretErreur] = useState('');
   // Fil de travail accessible en lecture seule (Histotechnicien, Secrétaire).
-  // La SAISIE du résultat d'examen est réservée à la SECRÉTAIRE et au
-  // PATHOLOGISTE — le technicien prépare l'examen technique mais ne peut ni
-  // saisir ni valider le résultat (aligné avec la page détail).
-  const canWrite = isSecretaireUser(user) || isPathologisteUser(user);
+  // SAISIE du résultat : secrétaire, pathologiste et technicien (21/12/2026),
+  // comme sur la page détail.
+  const canWrite = peutSaisirResultat(user);
   // Seul le technicien/histotechnicien traite l'examen technique au quotidien ;
   // le pathologiste peut aussi le prendre (second onglet) mais PAS le spéculum.
   const isTechnicien = isTechnicienUser(user);
@@ -123,7 +125,7 @@ export default function WorklistPage() {
 
   // Statuts affichés selon le rôle et l'onglet actif.
   const visibleStatuts = isTechnicien
-    ? TECHNICAL_STATUSES
+    ? TECHNICIEN_STATUSES
     : isSecretaire
       ? SECRETARY_STATUSES
       : tab === 'suivre'
@@ -367,9 +369,9 @@ export default function WorklistPage() {
             </h2>
             <p className="text-[#64748B] text-sm mt-1">
               {isTechnicien
-                ? "Examens en cours d'examen technique — la validation du compte rendu clôt votre travail et notifie le pathologiste"
+                ? "Examens à réaliser, puis résultats à saisir et à valider"
                 : isSecretaire
-                  ? "Saisissez le résultat d'examen — la validation finale reste réservée au pathologiste"
+                  ? "Saisissez le résultat d'examen — la validation finale revient au pathologiste ou au technicien"
                   : "Commencez l'examen demandé pour les prélèvements prêts — la saisie du résultat puis la validation s'effectuent dans l'onglet « Commencer l'examen »"}
             </p>
           </div>
@@ -499,7 +501,7 @@ export default function WorklistPage() {
                               ? 'bg-amber-100 text-amber-800'
                               : statusColors[req.statut] || 'bg-gray-100 text-gray-700'
                           }`}>
-                            {statusLabel(req.statut)}
+                            {etapeLabel(req)}
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-slate-500 text-xs">

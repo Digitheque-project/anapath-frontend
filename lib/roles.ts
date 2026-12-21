@@ -88,6 +88,28 @@ export function isPathologisteRole(
   );
 }
 
+/**
+ * Saisie et validation du résultat : pathologiste et technicien (demande des
+ * équipes, 21/12/2026). La secrétaire saisit sans valider.
+ */
+export function peutValiderResultat(user?: {
+  roleName?: string | null;
+  permissions?: string[] | null;
+} | null): boolean {
+  return (
+    isTechnicienUser(user) ||
+    isPathologisteUser(user) ||
+    Boolean(user?.permissions?.includes('anapath:validate'))
+  );
+}
+
+export function peutSaisirResultat(user?: {
+  roleName?: string | null;
+  permissions?: string[] | null;
+} | null): boolean {
+  return isSecretaireUser(user) || isPathologisteUser(user) || isTechnicienUser(user);
+}
+
 /** Vrai pour un user de session (lib/auth / /api/session) ou un user décodé du JWT. */
 export function isPathologisteUser(user?: {
   roleName?: string | null;

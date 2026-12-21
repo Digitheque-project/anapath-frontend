@@ -18,9 +18,10 @@ import { useToast } from '@/components/ToastContext';
 import axios from 'axios';
 import { getPatientForExamen, marquerNotifLue, API_BASE } from '@/lib/api';
 import { formatDateLong } from '@/lib/dateFormat';
-import { statusLabel, statusColors, typeExamenLabel, prescripteurLabel } from '@/lib/statusLabels';
+import { statusColors, typeExamenLabel, prescripteurLabel } from '@/lib/statusLabels';
+import { etapeLabel } from '@/lib/prochaineEtape';
 import { getUrgenceLevel } from '@/lib/urgencySort';
-import { isSecretaireUser, isTechnicienUser, isPathologisteUser } from '@/lib/roles';
+import { peutSaisirResultat, peutValiderResultat, isTechnicienUser, isPathologisteUser } from '@/lib/roles';
 import { useMiseAJour } from '@/lib/tempsReel';
 import {
   BoutonsRetourAnapath,
@@ -76,17 +77,16 @@ export default function WorklistDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-  const { hasPermission, user } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
-  // Saisie du résultat d'examen : réservée aux SECRÉTAIRES et au PATHOLOGISTE.
-  // Le technicien prépare l'examen (spéculum, examen technique), le major
-  // consulte : pour les autres, la saisie est masquée.
-  const canWrite = isSecretaireUser(user) || isPathologisteUser(user);
-  // La validation/signature finale est réservée au pathologiste (seul à
-  // porter anapath:validate — contrôlé aussi côté backend).
-  const canSign = hasPermission('anapath:validate');
+  // Saisie du résultat : secrétaire, pathologiste et technicien ; validation :
+  // pathologiste et technicien (21/12/2026 — contrôlé aussi côté serveur).
+  const canWrite = peutSaisirResultat(user);
+  const canSign = peutValiderResultat(user);
   // Le spéculum reste réservé au technicien/histotechnicien.
   const isTechnicien = isTechnicienUser(user);
+  // Un technicien n'a pas toujours de n° d'ordre : il signe avec son nom.
+  const ordreFacultatif = isTechnicien;
 
   const [request, setRequest] = useState<AnapathRequest | null>(null);
   const [patient, setPatient] = useState<PatientInfo | null>(null);
@@ -327,7 +327,7 @@ export default function WorklistDetailPage() {
       alerteModale('Veuillez saisir le résultat et la conclusion.');
       return;
     }
-    if (!signature.signature.trim() || !signature.ordreProfessionnelNumber.trim()) {
+    if (!signature.signature.trim() || (!ordreFacultatif && !signature.ordreProfessionnelNumber.trim())) {
       alerteModale("Votre nom ou votre n° d'ordre professionnel manque dans votre compte utilisateur : à faire renseigner par l'administrateur.");
       return;
     }
@@ -405,7 +405,7 @@ export default function WorklistDetailPage() {
       resultData.details.trim() !== '' &&
       resultData.conclusion.trim() !== '' &&
       signature.signature.trim() !== '' &&
-      signature.ordreProfessionnelNumber.trim() !== ''
+      (ordreFacultatif || signature.ordreProfessionnelNumber.trim() !== '')
     );
   };
 
@@ -477,7 +477,7 @@ export default function WorklistDetailPage() {
             </Link>
             <h2 className="text-lg font-black text-[#004A66]">Détail de la prescription</h2>
             <span className={`px-3 py-1 rounded-full text-xs font-bold ${statusColors[request.statut] || 'bg-gray-100 text-gray-700'}`}>
-              {statusLabel(request.statut)}
+              {etapeLabel(request)}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -970,7 +970,7 @@ export default function WorklistDetailPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-slate-400 uppercase">N° Ordre professionnel <span className="text-red-500">*</span></label>
+                          <label className="text-xs font-bold text-slate-400 uppercase">N° Ordre professionnel {!ordreFacultatif && <span className="text-red-500">*</span>}</label>
                           <input
                             type="text"
                             value={signature.ordreProfessionnelNumber}
@@ -1021,7 +1021,7 @@ export default function WorklistDetailPage() {
                 if (!canSign) {
                   return (
                     <p className="mx-auto mb-4 max-w-2xl rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-center text-sm text-blue-900">
-                      Résultat enregistré automatiquement. <strong>Étape suivante : le pathologiste</strong> ouvre
+                      Résultat enregistré automatiquement. <strong>Étape suivante : le pathologiste ou le technicien</strong> ouvre
                       cette demande dans son <strong>Fil de travail</strong>, vérifie le résultat et la conclusion, puis
                       clique « Valider le résultat ». Il en est prévenu par une notification.
                     </p>
@@ -1031,7 +1031,7 @@ export default function WorklistDetailPage() {
                   !resultData.details.trim() && 'le résultat',
                   !resultData.conclusion.trim() && 'la conclusion',
                   !signature.signature.trim() && 'votre nom (compte utilisateur)',
-                  !signature.ordreProfessionnelNumber.trim() &&
+                  !ordreFacultatif && !signature.ordreProfessionnelNumber.trim() &&
                     "votre n° d'ordre professionnel (à renseigner dans votre compte par l'administrateur)",
                 ].filter(Boolean);
                 return manque.length > 0 ? (

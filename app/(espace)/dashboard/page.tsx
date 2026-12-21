@@ -8,12 +8,12 @@ import PatientHistoriqueButton from '@/components/PatientHistoriqueButton';
 import { PatientInfo } from '@/components/PatientIdentitySection';
 import { useSearch } from '@/components/SearchContext';
 import { useAuth } from '@/components/AuthProvider';
-import { isSecretaireUser, isPathologisteUser } from '@/lib/roles';
+import { prochaineEtape, etapeLabel } from '@/lib/prochaineEtape';
 import axios from 'axios';
 import { API_BASE, getPatientForExamen } from '@/lib/api';
 import { filterAndSortAnapathRequests } from '@/lib/searchAnapath';
 import { formatDateTime, formatDateLong, formatRelativeTime } from '@/lib/dateFormat';
-import { statusLabel, statusColors, PENDING_STATUSES, typeExamenLabel, prescripteurLabel } from '@/lib/statusLabels';
+import { statusColors, PENDING_STATUSES, typeExamenLabel, prescripteurLabel } from '@/lib/statusLabels';
 import FloatingModal from '@/components/FloatingModal';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { useMiseAJour } from '@/lib/tempsReel';
@@ -26,6 +26,8 @@ interface AnapathRequest {
   statut: string;
   createdAt: string;
   isExtemporane?: boolean;
+  examenSpeculum?: unknown;
+  examenMacroscopique?: unknown;
   prelevement?: {
     site?: string;
     description?: string;
@@ -60,9 +62,8 @@ export default function DashboardPage() {
   const [modalPatient, setModalPatient] = useState<PatientInfo | null>(null);
   const [modalPatientLoading, setModalPatientLoading] = useState(false);
   const { hasPermission, isMajor, user } = useAuth();
-  // Même règle que la page de saisie : sinon le bouton paraissait actif et ne
-  // menait nulle part (chef de service, 28/11/2026).
-  const peutSaisir = isSecretaireUser(user) || isPathologisteUser(user);
+  // Le bouton suit l'étape réelle de l'examen, comme la page de l'examen.
+  const etape = selectedRequest ? prochaineEtape(selectedRequest, user) : null;
 
   const canClickWorklist = hasPermission('anapath:update') || hasPermission('anapath:observation:write');
 
@@ -126,8 +127,8 @@ export default function DashboardPage() {
 
   const getTypeLabel = (type: string) => typeExamenLabel(type);
 
-  const handleSaisirResultat = (id: string) => {
-    router.push(`/worklist/${id}`);
+  const ouvrirEtape = (req: AnapathRequest) => {
+    router.push(req.statut === 'CREEE' ? '/demandes' : `/worklist/${req.id}`);
   };
 
   if (loading) {
@@ -243,7 +244,7 @@ export default function DashboardPage() {
                             <span className="block mt-1 text-[10px] font-semibold text-slate-500">{prescripteurLabel(req.metadata)}</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5"><span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusColors[req.statut] || 'bg-gray-100 text-gray-700'}`}>{statusLabel(req.statut)}</span></td>
+                        <td className="px-4 py-3.5"><span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusColors[req.statut] || 'bg-gray-100 text-gray-700'}`}>{etapeLabel(req)}</span></td>
                         <td className="px-4 py-3.5 text-slate-500 text-xs">
                           <div>{formatDateTime(req.createdAt)}</div>
                           <div className="text-[10px] text-slate-400">{formatRelativeTime(req.createdAt)}</div>
@@ -361,16 +362,16 @@ export default function DashboardPage() {
                   <div className="flex justify-center mt-6">
                     <div className="flex flex-col items-center gap-1.5">
                       <button
-                        onClick={() => handleSaisirResultat(selectedRequest.id)}
-                        disabled={!peutSaisir}
-                        title={peutSaisir ? undefined : 'Réservé au secrétariat et au pathologiste'}
+                        onClick={() => ouvrirEtape(selectedRequest)}
+                        disabled={!etape?.autorise}
+                        title={etape?.autorise ? undefined : etape?.reserve}
                         className="px-8 py-3 bg-[#006A8C] text-white font-bold rounded-xl shadow-sm hover:bg-[#005a76] transition-colors flex items-center gap-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
                       >
-                        <span className="material-symbols-outlined">{peutSaisir ? 'edit_note' : 'lock'}</span>
-                        Saisir le résultat d&apos;examen
+                        <span className="material-symbols-outlined">{etape?.autorise ? etape.icone : 'lock'}</span>
+                        {etape?.action}
                       </button>
-                      {!peutSaisir && (
-                        <p className="text-xs text-slate-500">Réservé au secrétariat et au pathologiste : vous êtes en consultation seule.</p>
+                      {!etape?.autorise && (
+                        <p className="text-xs text-slate-500">{etape?.reserve} Vous êtes en consultation seule.</p>
                       )}
                     </div>
                   </div>
