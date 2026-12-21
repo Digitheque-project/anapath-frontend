@@ -503,6 +503,23 @@ export default function NotificationBell() {
     };
   }, [ingest]);
 
+  // Secours : tant que la connexion temps réel n'est pas ouverte, les pages se
+  // rechargent seules toutes les 15 s (écran visible), et dès que l'on revient
+  // sur l'onglet. Sans cela, un examen renvoyé en recoupe restait affiché
+  // « Résultat à saisir » jusqu'au prochain rechargement.
+  useEffect(() => {
+    const rattraper = () => {
+      if (document.visibilityState !== 'visible' || socketRef.current?.connected) return;
+      signalerMiseAJour({ type: 'reconnexion' });
+    };
+    const t = setInterval(rattraper, 15000);
+    document.addEventListener('visibilitychange', rattraper);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', rattraper);
+    };
+  }, []);
+
   useEffect(() => {
     fetchNotifs();
     const t = setInterval(fetchNotifs, 30000);
