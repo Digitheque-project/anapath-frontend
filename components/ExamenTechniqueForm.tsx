@@ -26,6 +26,8 @@ interface ExamenTechniqueFormProps {
   etape?: 'macroscopique' | 'technique';
   /** Examen macroscopique déjà validé, rappelé à l'examen technique. */
   examenMacroscopique?: Record<string, any> | null;
+  /** Recoupe ou reprélèvement à l'origine de cet examen (motif du médecin). */
+  retour?: React.ReactNode;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -39,6 +41,7 @@ export default function ExamenTechniqueForm({
   diagnosticCytoponction,
   etape = 'technique',
   examenMacroscopique,
+  retour,
   onClose,
   onSaved,
 }: ExamenTechniqueFormProps) {
@@ -117,6 +120,7 @@ export default function ExamenTechniqueForm({
       bodyClassName="p-4 space-y-4"
     >
       <div>
+          {retour}
           <p className="text-xs text-on-surface-variant bg-primary/5 border border-primary/10 rounded-lg p-2.5">
             {anapathId ? `${anapathId} — ` : ''}{patientName || 'Patient'} — compte rendu de l&apos;{nomEtape}.{' '}
             {macro

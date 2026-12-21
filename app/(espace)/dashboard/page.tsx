@@ -8,7 +8,8 @@ import PatientHistoriqueButton from '@/components/PatientHistoriqueButton';
 import { PatientInfo } from '@/components/PatientIdentitySection';
 import { useSearch } from '@/components/SearchContext';
 import { useAuth } from '@/components/AuthProvider';
-import { prochaineEtape, etapeLabel } from '@/lib/prochaineEtape';
+import { prochaineEtape, etapeLabel, type Retour } from '@/lib/prochaineEtape';
+import RetourAFaire from '@/components/RetourAFaire';
 import axios from 'axios';
 import { API_BASE, getPatientForExamen } from '@/lib/api';
 import { filterAndSortAnapathRequests } from '@/lib/searchAnapath';
@@ -28,6 +29,8 @@ interface AnapathRequest {
   isExtemporane?: boolean;
   examenSpeculum?: unknown;
   examenMacroscopique?: unknown;
+  diagnosticCytoponction?: { validatedAt?: string | null } | null;
+  historique?: Retour[] | null;
   prelevement?: {
     site?: string;
     description?: string;
@@ -244,7 +247,7 @@ export default function DashboardPage() {
                             <span className="block mt-1 text-[10px] font-semibold text-slate-500">{prescripteurLabel(req.metadata)}</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5"><span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusColors[req.statut] || 'bg-gray-100 text-gray-700'}`}>{etapeLabel(req)}</span></td>
+                        <td className="px-4 py-3.5"><span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusColors[req.statut] || 'bg-gray-100 text-gray-700'}`}>{etapeLabel(req)}</span><RetourAFaire demande={req} compact /></td>
                         <td className="px-4 py-3.5 text-slate-500 text-xs">
                           <div>{formatDateTime(req.createdAt)}</div>
                           <div className="text-[10px] text-slate-400">{formatRelativeTime(req.createdAt)}</div>
@@ -310,6 +313,7 @@ export default function DashboardPage() {
           icon="description"
           title={isTerminee(selectedRequest.statut) ? "Détails de l'examen" : 'Détail de la prescription'}
         >
+          <RetourAFaire demande={selectedRequest} />
           <PrescriptionDetails
             request={selectedRequest}
             patient={modalPatient}

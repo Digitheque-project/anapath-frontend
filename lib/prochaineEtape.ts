@@ -3,11 +3,35 @@ import { statusLabel } from './statusLabels';
 
 type Utilisateur = { roleName?: string | null; permissions?: string[] | null } | null | undefined;
 
-interface Demande {
+export interface Retour {
+  action?: string;
+  date?: string;
+  par?: string | null;
+  motif?: string;
+  rdvDate?: string | null;
+  avant?: { statut?: string } | null;
+}
+
+export interface DemandeEtape {
   statut: string;
   typeExamen: string;
   examenSpeculum?: unknown;
   examenMacroscopique?: unknown;
+  diagnosticCytoponction?: { validatedAt?: string | null } | null;
+  historique?: Retour[] | null;
+}
+
+/** Dernière recoupe ou dernier reprélèvement pas encore refait, sinon null. */
+export function retourAFaire(d: DemandeEtape): Retour | null {
+  if (d.statut !== 'EN_COURS' && d.statut !== 'EN_ATTENTE_DIAGNOSTIC') return null;
+  const dernier = (Array.isArray(d.historique) ? d.historique : [])
+    .filter((e) => e?.action === 'RECOUPE' || e?.action === 'REPRELEVEMENT')
+    .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')))[0];
+  if (!dernier) return null;
+  // Demandé à l'étape du diagnostic : refait dès que le diagnostic est validé.
+  const diagnostic = d.diagnosticCytoponction?.validatedAt;
+  if (dernier.avant?.statut === 'EN_ATTENTE_DIAGNOSTIC' && diagnostic && diagnostic > String(dernier.date ?? '')) return null;
+  return dernier;
 }
 
 export interface Etape {
@@ -27,7 +51,13 @@ export interface Etape {
  * tableau de bord proposait « Saisir le résultat » même quand le spéculum, la
  * macroscopie ou l'examen technique n'étaient pas faits.
  */
-export function prochaineEtape(d: Demande, user?: Utilisateur): Etape {
+export function prochaineEtape(d: DemandeEtape, user?: Utilisateur): Etape {
+  const e = etapeDe(d, user);
+  if (d.statut !== 'EN_COURS' || !retourAFaire(d)) return e;
+  return { ...e, libelle: e.libelle.replace('à faire', 'à refaire'), action: e.action.replace(/^Faire/, 'Refaire') };
+}
+
+function etapeDe(d: DemandeEtape, user?: Utilisateur): Etape {
   const technicien = isTechnicienUser(user);
   const pathologiste = isPathologisteUser(user);
   switch (d.statut) {
@@ -56,6 +86,6 @@ export function prochaineEtape(d: Demande, user?: Utilisateur): Etape {
 }
 
 /** Statut lisible d'un examen, étape exacte comprise. */
-export function etapeLabel(d: Demande): string {
+export function etapeLabel(d: DemandeEtape): string {
   return prochaineEtape(d).libelle;
 }

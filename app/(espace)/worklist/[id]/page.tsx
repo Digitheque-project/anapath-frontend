@@ -20,6 +20,7 @@ import { getPatientForExamen, marquerNotifLue, API_BASE } from '@/lib/api';
 import { formatDateLong } from '@/lib/dateFormat';
 import { statusColors, typeExamenLabel, prescripteurLabel } from '@/lib/statusLabels';
 import { etapeLabel } from '@/lib/prochaineEtape';
+import RetourAFaire from '@/components/RetourAFaire';
 import { getUrgenceLevel } from '@/lib/urgencySort';
 import { peutSaisirResultat, peutValiderResultat, isTechnicienUser, isPathologisteUser } from '@/lib/roles';
 import { useMiseAJour } from '@/lib/tempsReel';
@@ -561,6 +562,7 @@ export default function WorklistDetailPage() {
             )}
           </div>
 
+          <RetourAFaire demande={request} />
           <HistoriqueAnapath historique={request.historique} />
 
           {relectureVisible && (
@@ -1066,6 +1068,7 @@ export default function WorklistDetailPage() {
           requestId={request.id}
           anapathId={request.anapathId}
           patientName={patient?.nomComplet || patient?.nom || request.patientId}
+          retour={<RetourAFaire demande={request} />}
           initialData={request.examenTechnique}
           examenSpeculum={request.examenSpeculum}
           diagnosticCytoponction={request.diagnosticCytoponction}
@@ -1084,6 +1087,7 @@ export default function WorklistDetailPage() {
           requestId={request.id}
           anapathId={request.anapathId}
           patientName={patient?.nomComplet || patient?.nom || request.patientId}
+          retour={<RetourAFaire demande={request} />}
           initialData={request.examenMacroscopique}
           examenSpeculum={request.examenSpeculum}
           diagnosticCytoponction={request.diagnosticCytoponction}

@@ -19,7 +19,8 @@ import { matchesAnapathSearch } from '@/lib/searchAnapath';
 import { sortByUrgencyThenArrival, getUrgenceLevel, type UrgenceLevel } from '@/lib/urgencySort';
 import { formatDateTime, formatRelativeTime } from '@/lib/dateFormat';
 import { statusLabel, statusColors, typeExamenLabel, prescripteurLabel, TYPE_EXAMEN_LABELS } from '@/lib/statusLabels';
-import { etapeLabel } from '@/lib/prochaineEtape';
+import { etapeLabel, type Retour } from '@/lib/prochaineEtape';
+import RetourAFaire from '@/components/RetourAFaire';
 import { siteOf } from '@/lib/prescriptionContent';
 import FloatingModal from '@/components/FloatingModal';
 import { BoutonsRetourAnapath } from '@/components/RetoursAnapath';
@@ -42,6 +43,7 @@ interface AnapathRequest {
   examenSpeculum?: Record<string, unknown> | null;
   examenTechnique?: Record<string, unknown> | null;
   examenMacroscopique?: Record<string, unknown> | null;
+  historique?: Retour[] | null;
   diagnosticCytoponction?: {
     sitePreleve?: string;
     organe?: string;
@@ -503,6 +505,7 @@ export default function WorklistPage() {
                           }`}>
                             {etapeLabel(req)}
                           </span>
+                          <RetourAFaire demande={req} compact />
                         </td>
                         <td className="px-4 py-3.5 text-slate-500 text-xs">
                           <div>{formatDateTime(req.createdAt)}</div>
@@ -536,6 +539,7 @@ export default function WorklistPage() {
           icon="description"
           title="Détail de la prescription"
         >
+          <RetourAFaire demande={selectedRequest} />
           <PrescriptionDetails
                 request={selectedRequest}
                 patient={modalPatient}
@@ -636,6 +640,7 @@ export default function WorklistPage() {
           requestId={techRequest.id}
           anapathId={techRequest.anapathId}
           patientName={patientDisplayName(techRequest)}
+          retour={<RetourAFaire demande={techRequest} />}
           initialData={techRequest.examenTechnique}
           examenSpeculum={techRequest.examenSpeculum}
           diagnosticCytoponction={techRequest.diagnosticCytoponction}
@@ -654,6 +659,7 @@ export default function WorklistPage() {
           requestId={macroRequest.id}
           anapathId={macroRequest.anapathId}
           patientName={patientDisplayName(macroRequest)}
+          retour={<RetourAFaire demande={macroRequest} />}
           initialData={macroRequest.examenMacroscopique}
           examenSpeculum={macroRequest.examenSpeculum}
           diagnosticCytoponction={macroRequest.diagnosticCytoponction}
