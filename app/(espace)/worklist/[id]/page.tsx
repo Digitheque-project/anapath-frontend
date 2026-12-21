@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../../../../lib/boite-dialogue";
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -323,11 +324,11 @@ export default function WorklistDetailPage() {
     if (!request) return;
 
     if (!resultData.details.trim() || !resultData.conclusion.trim()) {
-      alert('Veuillez saisir le résultat et la conclusion.');
+      alerteModale('Veuillez saisir le résultat et la conclusion.');
       return;
     }
     if (!signature.signature.trim() || !signature.ordreProfessionnelNumber.trim()) {
-      alert("Votre nom ou votre n° d'ordre professionnel manque dans votre compte utilisateur : à faire renseigner par l'administrateur.");
+      alerteModale("Votre nom ou votre n° d'ordre professionnel manque dans votre compte utilisateur : à faire renseigner par l'administrateur.");
       return;
     }
 
@@ -372,7 +373,7 @@ export default function WorklistDetailPage() {
 
   const handleExportPDF = async () => {
     if (!request) {
-      alert('Aucun examen sélectionné.');
+      alerteModale('Aucun examen sélectionné.');
       return;
     }
 
@@ -395,7 +396,7 @@ export default function WorklistDetailPage() {
       );
     } catch (e) {
       console.error('Erreur PDF:', e);
-      alert('Erreur lors de la génération du PDF');
+      alerteModale('Erreur lors de la génération du PDF');
     }
   };
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../../../../lib/boite-dialogue";
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -102,7 +103,7 @@ export default function ArchiveDetailPage() {
 
   const handleExportPDF = async () => {
     if (!request) {
-      alert('Aucune donnée à exporter.');
+      alerteModale('Aucune donnée à exporter.');
       return;
     }
 
@@ -111,7 +112,7 @@ export default function ArchiveDetailPage() {
       await generatePDF(request, patient);
     } catch (e) {
       console.error('Erreur PDF:', e);
-      alert('Erreur lors de la génération du PDF');
+      alerteModale('Erreur lors de la génération du PDF');
     }
   };
 

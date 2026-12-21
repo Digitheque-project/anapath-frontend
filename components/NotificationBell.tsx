@@ -1,4 +1,5 @@
 'use client';
+import { alerteModale } from "../lib/boite-dialogue";
 import {
   useState, useEffect, useRef, useCallback
 } from 'react';
@@ -638,7 +639,7 @@ export default function NotificationBell() {
         }
       } catch (e) {
         console.error('Erreur génération rapport hebdomadaire:', e);
-        alert('Erreur lors de la génération du rapport hebdomadaire.');
+        alerteModale('Erreur lors de la génération du rapport hebdomadaire.');
       }
       return;
     }

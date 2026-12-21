@@ -2,6 +2,7 @@
 
 // Archives d'anatomie pathologique (21/12/2026) : présentation commune à tous les
 // services (components/archive/ArchiveModele) ; déroulé, relecture et PDF conservés.
+import { alerteModale } from "../../../lib/boite-dialogue";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import axios from 'axios';
@@ -47,7 +48,7 @@ function BoutonPdf({ request }: { request: AnapathRequest }) {
       await generatePDF(request, patient);
     } catch (error) {
       console.error('Erreur PDF:', error);
-      alert('Erreur lors de la génération du PDF');
+      alerteModale('Erreur lors de la génération du PDF');
     } finally {
       setEnCours(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../../../lib/boite-dialogue";
 import { useEffect, useRef, useState } from 'react';
 import FilterButton from '@/components/FilterButton';
 import { useSearch } from '@/components/SearchContext';
@@ -236,7 +237,7 @@ export default function ReportsPage() {
       setAutoReportEnabled(next);
     } catch (error) {
       console.error('Erreur mise à jour rapport automatique:', error);
-      alert('Erreur lors de la mise à jour du paramètre');
+      alerteModale('Erreur lors de la mise à jour du paramètre');
     } finally {
       setAutoReportLoading(false);
     }
@@ -415,7 +416,7 @@ export default function ReportsPage() {
     try {
       await generateReportPDF(buildReportPdfData(false));
     } catch {
-      alert('Erreur lors de la génération du rapport PDF.');
+      alerteModale('Erreur lors de la génération du rapport PDF.');
     }
   };
 
@@ -423,7 +424,7 @@ export default function ReportsPage() {
     try {
       await exportMajorReportExcel(majorRangeRequests, majorPeriodeLabel);
     } catch {
-      alert("Erreur lors de l'export Excel du rapport.");
+      alerteModale("Erreur lors de l'export Excel du rapport.");
     }
   };
 
@@ -431,7 +432,7 @@ export default function ReportsPage() {
     try {
       await exportMajorReportPDF(majorRangeRequests, majorPeriodeLabel);
     } catch {
-      alert("Erreur lors de l'export PDF du rapport.");
+      alerteModale("Erreur lors de l'export PDF du rapport.");
     }
   };
 

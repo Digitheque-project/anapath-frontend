@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../lib/boite-dialogue";
 import { useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '@/lib/api';
@@ -101,7 +102,7 @@ export default function ExamenSpeculumForm({
       onSaved();
     } catch (error) {
       console.error('Erreur enregistrement examen spéculum:', error);
-      alert("Erreur lors de l'enregistrement de l'examen spéculum");
+      alerteModale("Erreur lors de l'enregistrement de l'examen spéculum");
     } finally {
       setSaving(false);
     }
@@ -168,7 +169,7 @@ export default function ExamenSpeculumForm({
       await renderHtmlToPdf(html, `Examen_Speculum_${anapathId ?? requestId}.pdf`);
     } catch (error) {
       console.error('Erreur PDF examen spéculum:', error);
-      alert('Erreur lors de la génération du PDF');
+      alerteModale('Erreur lors de la génération du PDF');
     } finally {
       setExporting(false);
     }

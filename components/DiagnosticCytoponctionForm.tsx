@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../lib/boite-dialogue";
 import { useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '@/lib/api';
@@ -51,7 +52,7 @@ export default function DiagnosticCytoponctionForm({
       onSaved();
     } catch (error) {
       console.error('Erreur validation diagnostic cytoponction:', error);
-      alert("Erreur lors de la validation du diagnostic");
+      alerteModale("Erreur lors de la validation du diagnostic");
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { alerteModale } from "../lib/boite-dialogue";
 import { useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '@/lib/api';
@@ -100,7 +101,7 @@ export default function ExamenTechniqueForm({
     } catch (error) {
       console.error(`Erreur validation ${nomEtape}:`, error);
       const m = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-      alert(typeof m === 'string' && m ? m : `Erreur lors de la validation de l'${nomEtape}`);
+      alerteModale(typeof m === 'string' && m ? m : `Erreur lors de la validation de l'${nomEtape}`);
     } finally {
       setSaving(false);
     }
