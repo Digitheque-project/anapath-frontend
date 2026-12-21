@@ -23,6 +23,19 @@ const texte = (v: unknown): string => {
   return '';
 };
 
+/** Urgence en clair (le code TRES_URGENT ne doit jamais s'afficher). */
+const libelleUrgence = (v: unknown): string => {
+  const u = texte(v).toUpperCase();
+  if (!u) return '';
+  if (u === 'STAT' || u === 'TRES_URGENT' || u === 'TRES_URGENTE') return 'Très urgente';
+  if (u === 'URGENT' || u === 'URGENTE') return 'Urgente';
+  if (u === 'NORMAL' || u === 'NORMALE') return 'Normale';
+  return texte(v);
+};
+
+/** Identifiant technique reçu à la place du numéro d'ordre : jamais affiché. */
+const estIdentifiant = (v: unknown): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(texte(v));
+
 function Champs({ items }: { items: [string, unknown][] }) {
   const visibles = items.map(([k, v]) => [k, texte(v)] as const).filter(([, v]) => v);
   if (!visibles.length) return <p className='text-xs italic text-slate-400'>Aucune information saisie.</p>;
@@ -94,8 +107,8 @@ export default function EtapesExamen({ request, masquer = [] }: { request: Libre
       <Champs
         items={[
           ['Service demandeur', m.serviceNom ?? m.sourceService],
-          ['Urgence', m.urgence],
-          ['N° d\'ordre du prescripteur', m.numeroONM],
+          ['Urgence', libelleUrgence(m.urgence)],
+          ['N° d\'ordre du prescripteur', estIdentifiant(m.numeroONM) ? null : m.numeroONM],
           ['Renseignements cliniques', m.renseignements],
           ['Alertes', m.alertes],
           ['Extemporané', request.isExtemporane ? 'Oui' : ''],
