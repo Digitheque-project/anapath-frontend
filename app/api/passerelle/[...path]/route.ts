@@ -26,7 +26,7 @@ export async function GET(
       `${GATEWAY_URL}/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`,
       { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' },
     );
-    return new NextResponse(await reponse.text(), {
+    return new NextResponse(await reponse.arrayBuffer(), {
       status: reponse.status,
       headers: { 'Content-Type': reponse.headers.get('content-type') || 'application/json' },
     });

@@ -7,6 +7,7 @@ import NotificationBell from './NotificationBell';
 import { useSearch } from './SearchContext';
 import { useAuth } from './AuthProvider';
 import PointServeur from "@/components/PointServeur";
+import { AvatarPhoto } from '@/components/PhotoProfil';
 
 const DATE_FMT = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } as const;
 const TIME_FMT = { hour: '2-digit', minute: '2-digit' } as const;
@@ -113,7 +114,7 @@ export default function TopBar({ onMenuClick }: TopBarProps) {
           </div>
           <div className="relative h-8 w-8 shrink-0 sm:h-10 sm:w-10">
             <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-[#CFE9EF] bg-[#F0F7FF] text-xs font-bold text-[#006A8C] sm:text-sm">
-              {initiales}
+              <AvatarPhoto>{initiales}</AvatarPhoto>
             </div>
             <PointServeur className="absolute bottom-0 right-0" style={{ marginRight: 0, width: 10, height: 10 }} />
           </div>

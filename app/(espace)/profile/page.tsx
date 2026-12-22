@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/ToastContext';
 import { API_BASE } from '@/lib/api';
+import { EVT_PHOTO, usePhotoMoi } from '@/components/PhotoProfil';
 
 interface ProfileData {
   bio: string;
@@ -24,7 +25,11 @@ export default function ProfilePage() {
   };
 
   const [bio, setBio] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Ancienne photo propre à l'anapath (avant le 22/12/2026), montrée seulement
+  // si le compte commun n'en a pas encore.
+  const [ancienneUrl, setAvatarUrl] = useState<string | null>(null);
+  const photoCommune = usePhotoMoi();
+  const avatarUrl = photoCommune ?? ancienneUrl;
   const [loading, setLoading] = useState(true);
   const [savingBio, setSavingBio] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,34 +85,21 @@ export default function ProfilePage() {
       toast.error('Veuillez choisir une image');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image trop lourde (max 5 Mo)');
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('Image trop lourde (max 20 Mo)');
       return;
     }
     try {
       setUploading(true);
-      const dataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const base64 = dataUrl.split(',')[1] ?? '';
-      const res = await fetch(`${API_BASE}/anapath/profile/avatar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          contentType: file.type,
-          data: base64,
-        }),
-      });
+      // Photo du compte commun (tous les modules), réduite à 512 px en JPEG.
+      const form = new FormData();
+      form.append('photo', await reduirePhoto(file), 'photo.jpg');
+      const res = await fetch('/api/photo', { method: 'PUT', body: form });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || d?.error) {
         throw new Error(d?.error || `Erreur ${res.status}`);
       }
-      // cache-buster pour rafraîchir l'aperçu
-      setAvatarUrl(d.avatarUrl ? `${d.avatarUrl}?t=${Date.now()}` : null);
+      window.dispatchEvent(new Event(EVT_PHOTO));
       toast.success('Photo mise à jour');
     } catch (e) {
       toast.error(
@@ -208,5 +200,18 @@ export default function ProfilePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+/** Réduit une image à 512 px de côté au plus, en JPEG (le compte commun refuse au-delà de 2 Mo). */
+async function reduirePhoto(fichier: File): Promise<Blob> {
+  const image = await createImageBitmap(fichier);
+  const echelle = Math.min(1, 512 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * echelle);
+  canvas.height = Math.round(image.height * echelle);
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((ok, ko) =>
+    canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Image illisible'))), 'image/jpeg', 0.85),
   );
 }
